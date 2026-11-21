@@ -48,7 +48,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
 ## Phase 7 — Sales
 - [x] T17 API: services/sales.ts + routes sales (GET day, PUT /sales/day/:date) with tests (price snapshot, revenue check, per-payment-method rows)
-- [ ] T18 Daily sales entry UI
+- [x] T18 Daily sales entry UI
 
 ## Phase 8 — Reports
 - [ ] T19 API: services/reports.ts + routes reports/dashboard/settings/export (profit on units SOLD, per-tier cost, unsold value) with unit + supertest tests
@@ -71,6 +71,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | T15 | Added production requirement preview, transactional batch logging, stock shortfall error contract, cost completeness, and production-use ledger writes; DB integration/concurrency tests remain environment-dependent.
 2026-11-21 | Copilot SDK in VS Code | T16 | Added stock detail and production history/new-batch UI foundations with requirements preview, scale controls, shortfall badges, and disabled action state; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T17 | Added authenticated daily sales retrieval/replacement with tier price snapshots, Decimal revenue totals, payment methods, and tests; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | T18 | Added mobile daily sales entry with date navigation, payment method control, quantity steppers, summary, and API save; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
