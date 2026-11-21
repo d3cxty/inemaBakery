@@ -58,7 +58,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] T21 Auth hardening: Next middleware redirects unauthenticated users to /login, session expiry, cookie flags verified in production, security headers review
 - [x] T22 Final polish: loading/empty/error states on every screen, offline-tolerant forms, accessibility pass (focus, contrast, reduced motion), Lighthouse mobile >= 90, remove /dev/ui
 - [x] T23 Dockerfile for apps/api, Vercel (or host) config for apps/web with the /api rewrite, deploy per section 13, env docs in README
-- [ ] T24 Nightly pg_dump backup job + restore doc
+- [x] T24 Nightly pg_dump backup job + restore doc
 - [ ] T25 README: setup, scripts, how to import cleaned prices
 
 ## Handoff log
@@ -79,6 +79,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | T19 | Completed per-tier sold-cost allocation, unsold value, ingredient usage, dashboard low-stock data, settings persistence, and CSV export; added the settings table and migration, then passed pnpm check.
 2026-11-21 | Copilot SDK in VS Code | T22 | Removed /dev/ui, added visible focus rings, reduced-motion support, 16px form inputs, date navigation, and offline-preserving mutation errors; pnpm check passed. Lighthouse was not available in this environment.
 2026-11-21 | Copilot SDK in VS Code | T23 | Added the API production Dockerfile and Vercel configuration for the Next web app; API_URL continues to provide the /api rewrite destination.
+2026-11-21 | Copilot SDK in VS Code | T24 | Added a scheduled pg_dump custom-format backup workflow, S3 upload script, and documented restore procedure; deployment secrets remain operator-provided.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
