@@ -70,3 +70,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | D01 | Added section 11.2 CSS/Tailwind tokens, Bricolage Grotesque and Figtree fonts, and tabular numeric utility; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | D02 | Added the lucide-react semantic icon map and typed Icon component; used Package for both sack and packet because the installed library has no distinct packet glyph; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | D03 | Added tested RWF, quantity, and Kigali date formatting helpers plus centralized UI copy; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | handoff | D01-D03 and A01-A03 are complete and committed with green checks; next task is D04 AppShell, then continue in STATUS order.
