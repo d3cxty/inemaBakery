@@ -8,6 +8,8 @@ import { errorHandler } from "./middleware/error.js";
 import { requestId } from "./middleware/requestId.js";
 import { validate } from "./middleware/validate.js";
 import { authRouter } from "./routes/auth.js";
+import { createDb } from "./db/client.js";
+import { ingredientsRouter } from "./routes/ingredients.js";
 
 export function createApp(
   webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000",
@@ -30,6 +32,7 @@ export function createApp(
   app.get("/health", (_request, response) => response.json({ ok: true }));
   app.get("/api/v1/health", (_request, response) => response.json({ ok: true }));
   app.use("/api/v1/auth", authRouter(auth));
+  if (process.env.DATABASE_URL) app.use("/api/v1/ingredients", ingredientsRouter(createDb().db));
   app.post("/api/v1/_validation-smoke", validate(z.object({
     body: z.object({ value: z.string().min(1) }),
     params: z.object({}),
