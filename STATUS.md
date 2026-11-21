@@ -64,6 +64,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 ## Handoff log
 (append one line per completed task: date | tool | task | notes)
 2026-11-21 | Copilot SDK in VS Code | T09 | Completed ingredient create/list/detail/filter/price/bulk/CSV import-export services and authenticated routes with import preview test; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | T10-T11 partial | Added mobile-first stock and prices screen foundations with search/filter/loading/empty/error states and API reads. Not ticked: add-ingredient purchase selector/live conversion, price save/import/export actions, and full TanStack Query mutations. Exact next step: finish those interactions, then run pnpm check and commit.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
