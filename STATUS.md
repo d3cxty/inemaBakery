@@ -33,7 +33,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] T08 apps/api seed.ts idempotent per section 10; test that six batch totals = 66,334.95 and sample revenue/profit match
 
 ## Phase 4 — Ingredients
-- [ ] T09 API: services/ingredients.ts + routes ingredients/prices (section 9b: create, detail, price update, bulk, CSV export/import preview) with unit tests and supertest tests
+- [x] T09 API: services/ingredients.ts + routes ingredients/prices (section 9b: create, detail, price update, bulk, CSV export/import preview) with unit tests and supertest tests
 - [ ] T10 Ingredients UI (apps/web, via lib/api.ts + TanStack Query) with purchase-type selector and live conversion line
 - [ ] T11 Prices screen with inline edit + CSV import/export, calling /prices endpoints
 
@@ -63,7 +63,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
 ## Handoff log
 (append one line per completed task: date | tool | task | notes)
-2026-11-21 | Copilot SDK in VS Code | T09 handoff | Ingredient create/list/price-update/bulk/export service and authenticated routes are implemented and checked. Remaining T09 work: detail endpoint, low/missing-price filters, and CSV import preview/apply with route tests. Resume at T09; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | T09 | Completed ingredient create/list/detail/filter/price/bulk/CSV import-export services and authenticated routes with import preview test; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.

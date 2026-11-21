@@ -1,13 +1,24 @@
 import { resolvePurchaseUnit, unitCost } from "@inema/domain";
-import { eq, ilike } from "drizzle-orm";
+import { and, eq, ilike, lt, isNull } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
 import { ingredients } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 export class IngredientNotFoundError extends Error {}
 
-export async function listIngredients(db: Db, search?: string) {
-  return db.select().from(ingredients).where(search ? ilike(ingredients.name, `%${search}%`) : undefined);
+export async function listIngredients(db: Db, search?: string, filter?: "low" | "missing-price") {
+  const searchClause = search ? ilike(ingredients.name, `%${search}%`) : undefined;
+  const filterClause = filter === "missing-price"
+    ? isNull(ingredients.purchasePriceRwf)
+    : filter === "low"
+      ? lt(ingredients.currentStock, ingredients.lowStockThreshold)
+      : undefined;
+  return db.select().from(ingredients).where(searchClause && filterClause ? and(searchClause, filterClause) : searchClause ?? filterClause);
+}
+export async function getIngredient(db: Db, id: number) {
+  const [ingredient] = await db.select().from(ingredients).where(eq(ingredients.id, id));
+  if (!ingredient) throw new IngredientNotFoundError("Ingredient not found");
+  return ingredient;
 }
 export async function createIngredient(db: Db, input: { name: string; purchaseUnitType: Parameters<typeof resolvePurchaseUnit>[0]; size?: string; packetBase?: "g" | "ml" | "pc"; purchasePriceRwf?: string; startingStock?: string }) {
   const resolved = resolvePurchaseUnit(input.purchaseUnitType, { size: input.size, packetBase: input.packetBase });
@@ -38,6 +49,24 @@ export async function bulkUpdatePrices(db: Db, rows: Array<{ ingredientId: numbe
       }).where(eq(ingredients.id, row.ingredientId)).returning();
       updated.push(updatedIngredient);
     }
+
     return updated;
   });
+}
+
+export async function importPrices(db: Db, csv: string, preview: boolean) {
+  const lines = csv.trim().split(/\r?\n/);
+  const [, ...data] = lines;
+  const rows = data.filter(Boolean).map((line) => {
+    const [name, purchaseUnitType, purchasePriceRwf] = line.split(",").map((value) => value.trim());
+    return { name, purchaseUnitType, purchasePriceRwf };
+  });
+  const existing = await db.select().from(ingredients);
+  const matched = rows.flatMap((row) => {
+    const ingredient = existing.find((item) => item.name === row.name);
+    return ingredient ? [{ ingredientId: ingredient.id, name: row.name, oldPrice: ingredient.purchasePriceRwf, newPrice: row.purchasePriceRwf }] : [];
+  });
+  const unmatched = rows.filter((row) => !existing.some((item) => item.name === row.name)).map((row) => ({ name: row.name, reason: "Ingredient not found" }));
+  if (!preview) await bulkUpdatePrices(db, matched.map((row) => ({ ingredientId: row.ingredientId, purchasePriceRwf: row.newPrice })));
+  return { matched, unmatched, changed: matched.filter((row) => row.oldPrice !== row.newPrice), applied: !preview };
 }
