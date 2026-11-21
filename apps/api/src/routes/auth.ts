@@ -39,7 +39,7 @@ export function authRouter(options: { appPin: string; sessionSecret: string; pro
       httpOnly: true,
       secure: options.production,
       sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000
+      maxAge: 8 * 60 * 60 * 1000
     });
     response.json({ authenticated: true });
   });
