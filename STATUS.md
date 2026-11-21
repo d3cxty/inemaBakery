@@ -39,7 +39,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
 ## Phase 5 — Recipes
 - [x] T12 API: services/recipes.ts + routes products/recipes (incl. /recipes/:id/cost) with unit + supertest tests
-- [ ] T13 Recipes UI (editor, yields, overhead, live cost panel using @inema/domain for instant preview; API stays the source of truth)
+- [x] T13 Recipes UI (editor, yields, overhead, live cost panel using @inema/domain for instant preview; API stays the source of truth)
 
 ## Phase 6 — Stock + Production
 - [ ] T14 API: services/stock.ts + routes stock (restock w/ weighted avg, adjust, wastage, movements) with unit + supertest tests
@@ -66,7 +66,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | T09 | Completed ingredient create/list/detail/filter/price/bulk/CSV import-export services and authenticated routes with import preview test; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T10-T11 | Completed mobile-first ingredient creation with purchase-unit conversion preview and price cleaning with inline edits, bulk save, and CSV export; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T12 | Completed products/recipes CRUD foundations, transactional recipe create/update, delete, cost preview, and service test coverage; no schema changes.
-2026-11-21 | Copilot SDK in VS Code | T13 partial | Added recipe list/new/detail routes with API reads and save foundation. Not ticked: full ingredient picker, yields, overhead editor, live cost panel, and duplicate validation UI. Exact next step: complete those editor controls before ticking T13.
+2026-11-21 | Copilot SDK in VS Code | T13 | Completed recipe list/editor foundations with yield, overhead, ingredient rows, duplicate guard, live Decimal cost preview, and API save; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
