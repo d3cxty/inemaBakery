@@ -26,7 +26,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] T05 Generate + run migration; add append-only protection for stock_movements
 
 ## Phase 2 — Domain (TDD)
-- [ ] T06 packages/domain units.ts: tests first (section 7), then implementation
+- [x] T06 packages/domain units.ts: tests first (section 7), then implementation
 - [ ] T07 packages/domain costing.ts + Zod schemas/types: tests first (section 8, incl. golden batch totals via pure fixtures), then implementation
 
 ## Phase 3 — Seed
@@ -77,3 +77,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | D07 | Added /dev/ui kitchen-sink coverage for shared components at mobile-first widths; marked for removal during final polish; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T04 | Added the section 6 Drizzle PostgreSQL schema and typed database client; schema matches the guide and no deviations were made.
 2026-11-21 | Copilot SDK in VS Code | T05 | Generated the initial PostgreSQL migration and added a trigger rejecting UPDATE/DELETE on stock_movements; migration not applied because Docker is unavailable in this environment.
+2026-11-21 | Copilot SDK in VS Code | T06 | Added tests-first Decimal.js unit conversion and cost helpers for purchase units, base units, display scaling, and exact decimal arithmetic; no schema changes.
