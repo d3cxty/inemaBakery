@@ -1,382 +1,375 @@
-# GAP_CLOSURE_GUIDE.md — INEMA BAKERY v1 completion
+# INEMA BAKERY — Original Plan Implementation Guide
 
-> This file is the working source of truth until every task below is done.
-> It exists because `STATUS.md` marks every task `[x]`, but a fresh audit found
-> that the implementation does not satisfy `docs/BUILD_GUIDE.md` section 15
-> (Definition of done). Do not trust the existing `[x]` marks.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
----
+**Goal:** Replace the current single-PIN, g/ml/pc bakery skeleton with the owner's original plan: phone+PIN roles, gram/piece/fraction/flat inventory, four batch modes, bakery-to-shop workflow, and full profit/margin reporting.
 
-## 0. Read order and authority
+**Architecture:** Keep the pnpm monorepo split — pure math in `packages/domain`, all DB access and business rules in `apps/api/src/services`, thin Zod-validated routes, and a Next.js UI that only calls the API. Add users/roles, per-batch line snapshots, requests, transfers, shop stock and audit tables through new Drizzle migrations; do not rewrite history in the existing ledger.
 
-1. `docs/BUILD_GUIDE.md` — the original product/technical spec. Still authoritative.
-2. `docs/GAP_CLOSURE_GUIDE.md` — this file. Authoritative for *what remains*.
-3. `AGENTS.md` — non-negotiable engineering rules.
-4. `STATUS.md` — historical handoff log only. Keep appending to it, but tick
-   tasks in **this** file, not there.
+**Tech Stack:** TypeScript strict, Express + Drizzle + Postgres, Zod, decimal.js, Vitest + supertest, Next.js App Router + TanStack Query + Tailwind, lucide-react.
 
-If this file and `STATUS.md` disagree, this file wins. Do not untick or rewrite
-`STATUS.md`; leave its history intact.
+**Spec:** `docs/ORIGINAL_PLAN.md`. The read order is `docs/ORIGINAL_PLAN.md` → this file → `AGENTS.md` → `STATUS.md`. `docs/BUILD_GUIDE.md` is used **only** for UI design tokens (section 11) and historical context.
 
 ---
 
-## 1. Verified current state (audit snapshot)
+## Global Constraints
 
-The following was verified in code and against the configured Aiven database on
-2026-11-22. Re-check before starting; update this section if the state changes.
+- Auth is phone + hashed PIN (`phone` normalized as `078...`/`+25078...`, `pin_hash`), per-account activation, roles `admin` / `worker` / `alimentation`.
+- Never return ingredient cost sheets or profit/margin reports to non-`admin` roles. `worker` and `alimentation` can never modify `unit_cost_rwf`, `price_tiers`, or delete ledger/audit rows.
+- All quantities are stored in base units: **gram, piece, fraction, flat**. `kg`, `g` packs, `0.10` shares and piece counts are purchase units converted on entry.
+- Money and quantities use `decimal.js` in code and `NUMERIC` in Postgres. No JS float math on money or ingredient quantities.
+- Every stock change goes through `stock_movements` inside one DB transaction. Ledger rows are immutable and `unit_cost_at_move_rwf` is frozen.
+- Low or negative recorded stock produces warnings with shortfall details but never blocks batch logging.
+- Prices are nullable: missing price is reported as `price missing`, never `0`.
+- Batch cost is recomputed from actual ingredient lines plus overhead. One-off overrides never mutate the saved recipe unless explicitly saved.
+- A `shop_transfer` is never revenue. Unsold value is never mixed into realized revenue. Zero revenue returns `0.0%` or `N/A`, never `NaN`/`Infinity`.
+- API base path `/api/v1`; decimals are JSON strings; errors are `{ error: { code, message, details? } }`.
+- Every route has supertest tests: happy path, validation error (400), unauthenticated (401), and forbidden-for-role (403) where relevant.
+- TypeScript strict: no `any`, no unused code. Pure logic has failing tests written first.
+- Run `pnpm lint && pnpm typecheck && pnpm test` before every commit. Commit as `feat|fix|test|chore(scope): message`. Tick this file and append one handoff line to `STATUS.md` per task. Stop and report if blocked.
 
-- `pnpm check` passes.
-- Schema and migrations are applied, including the append-only
-  `stock_movements` trigger.
-- Auth works: PIN login, signed httpOnly cookie, rate limiting, `/auth/me`.
-- Domain math functions exist: `units.ts`, `costing.ts`.
-- UI shell, tokens, fonts, icon map and a few screens exist.
-- **Seed gap:** DB has 15 ingredients and 6 products only. It has **0**
-  `product_tiers`, **0** `recipes`, **0** `recipe_items`, **0** `recipe_yields`.
-- **Test gap:** only health/auth/validation use supertest. Business routes have
-  no HTTP tests; several tests are `expect(true).toBe(true)` smoke tests.
-- **Route gap:** many endpoint paths differ from BUILD_GUIDE section 9b.
-- **UI gap:** Home is a static stub; `/settings`, `/sales/[date]` and
-  `/production/[id]` do not exist; stock/recipe detail pages are stubs;
-  "Log batch" and "Import CSV" buttons have no handlers.
-- **Ops gap:** the API Dockerfile copies a non-existent `packages/domain/dist`
-  and runs a non-existent `apps/api/dist/index.js`.
+## Review Focus
 
----
+These are the inputs the spec does not spell out but that will break real use if guessed wrong. Each has a test pinned to its owning task.
 
-## 2. Non-negotiables (carry over from AGENTS.md)
-
-- All quantities stored in base units: `g`, `ml`, `pc`.
-- Money and quantities use `decimal.js`; Postgres uses `NUMERIC`. No JS float
-  math on money or business quantities.
-- Every stock change goes through `stock_movements` inside one DB transaction.
-  Ledger rows are never updated or deleted.
-- Prices are nullable. Missing price shows "price missing", never `0`.
-- Express API owns all DB access and business rules. Routes are thin:
-  Zod validate → service → JSON. No SQL or business logic in routes.
-- Web never touches the DB, has no server actions, and contains no business
-  math. It talks to the API through `lib/api.ts`.
-- TypeScript strict. No `any`, no unused code.
-- API base path `/api/v1`; decimals are JSON strings; errors are
-  `{ error: { code, message, details? } }`.
-- UI follows BUILD_GUIDE section 11 exactly, including `copy.ts`, lucide icons
-  via `components/icons.ts`, 360px-first design, and token-only styling.
+1. **Recorded stock is low or negative** → batch still logs, with warnings listing shortfalls; never a 409. Tested in Task 7.
+2. **Total revenue is zero** → margin and cost-to-revenue return `0.0%` or `N/A`, never `NaN`/`Infinity`. Tested in Task 10.
+3. **A `worker` or `alimentation` user requests cost/margin data or tries to change a tier/unit cost** → 403 and no sensitive fields in the response. Tested in Task 4.
+4. **A shop transfer is recorded before any sale** → revenue stays zero and shop stock increases. Tested in Task 9.
+5. **A worker tweaks one ingredient weight for one batch** → saved recipe unchanged; the batch stores its own lines and cost. Tested in Task 7.
 
 ---
 
-## 3. How to work each task
+## Current state (verify before starting)
 
-For every `Gxx` task:
+- `pnpm check` passes; Aiven migrations are applied.
+- Auth: shared PIN `1234`, signed cookie. No users, roles, requests, transfers or shop tables.
+- Domain: `BaseUnit = "g" | "ml" | "pc"`; `resolvePurchaseUnit`, `unitCost`, `toBase`, `fromBaseForDisplay`; `effectiveUnitCost`, `lineCost`, `batchCost`, `perUnitCost`, `tierUnitCosts`, `profit`, `weightedAverageCost`.
+- Schema: `stock_movements` already has `unit_cost_at_move_rwf` and `total_cost_rwf`; `ingredients` has a `stock_non_negative` check that must be removed.
+- Work by other agents may be in flight (seed files were edited on 2026-11-22). Re-read the files before editing them; never overwrite someone else's uncommitted work.
 
-1. Read the relevant BUILD_GUIDE section and the gap note in this file.
-2. Write the failing test first where the task says TDD.
-3. Implement the smallest change that makes the test pass.
-4. Run `pnpm lint && pnpm typecheck && pnpm test` (or `pnpm check`).
-5. Run the task-specific verification command listed below.
-6. Commit with `feat|fix|test|chore(scope): message`.
-7. Tick the task in this file and append **one** handoff line to the Handoff
-   log at the bottom: `date | tool | task | what changed, anything unfinished, decision made`.
-8. Stop and report if blocked. Do not invent requirements. Any schema change
-   must be called out in the handoff line.
+## Blocked questions
 
-Do not batch unrelated tasks into one commit. Do not mark a task done if its
-verification command fails.
+A task marked **BLOCKED ON Qn** references `docs/ORIGINAL_PLAN.md` section 7. Do not start it; stop and ask the owner. Tasks without a blocker are safe to start now.
 
 ---
 
-## Phase A — Seed data and golden fixtures
+## File structure
 
-### G01 — Complete the seed data
-**Guide:** section 10.  
-**Gap:** only ingredients and product names are seeded.
-
-Implement in `apps/api/src/db/seedData.ts` and `apps/api/src/db/seed.ts`:
-
-- All 12 product tiers with exact labels and prices.
-- All 6 recipes with product, name, overhead label and flat overhead cost.
-- All 40 recipe items with base quantities and the two Ifarini override lines
-  (`1.32`, with the note left empty per guide section 16).
-- All 8 recipe-yield rows.
-- Idempotent upsert by natural key. Re-running seed must not duplicate rows.
-
-**Verify:**
-
-```sh
-pnpm db:migrate
-pnpm db:seed
-psql "$DATABASE_URL" -tAc "select 'product_tiers',count(*) from product_tiers union all select 'recipes',count(*) from recipes union all select 'recipe_items',count(*) from recipe_items union all select 'recipe_yields',count(*) from recipe_yields;"
+```
+packages/domain/src/
+  units.ts            # new base units, purchase conversion, toBase
+  costing.ts          # add batch estimate helpers, safe percentage math
+  schemas.ts          # shared Zod for auth, stock, batches, requests, sales
+  types.ts            # shared DTO types
+apps/api/src/
+  db/schema.ts        # users, roles, requests, transfers, shop stock, audit, batch lines
+  db/migrations/      # new Drizzle migration(s), never edit applied ones
+  middleware/auth.ts  # session + role guard
+  middleware/error.ts # NOT_FOUND, CONFLICT, FORBIDDEN, VALIDATION_ERROR
+  routes/             # auth, users, ingredients, prices, stock, products,
+                      # recipes, production, requests, transfers, shop, reports,
+                      # settings, audit, health
+  services/           # one service per route group; all DB access here
+  config.ts           # APP_PIN retired; SESSION_SECRET, DB, WEB_ORIGIN
+apps/web/src/
+  app/(app)/...       # role-gated screens
+  components/         # AppShell, role-aware nav, sheets
+  lib/api.ts          # typed client, sends phone/PIN session cookie
+  lib/copy.ts         # all strings
+tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 ```
 
-Expected: `product_tiers=12`, `recipes=6`, `recipe_items=40`, `recipe_yields=8`.
+---
 
-### G02 — Real golden tests from seeded data
-**Guide:** sections 8 and 10.  
-**Gap:** golden numbers are hardcoded constants, not derived from fixtures.
+## Phase 1 — Domain and database foundation
 
-- Build pure fixtures from the section 10 data.
-- Compute each recipe total with `batchCost()` and `effectiveUnitCost()`.
-- Assert individual totals: 9,312.35 / 4,432.50 / 11,103.75 / 24,007.00 /
-  6,637.50 / 10,841.85.
-- Assert their sum is 66,334.95.
-- Compute revenue from tier prices and yields: 127,500.
-- Assert gross profit 61,165.05 and margin 47.97%.
-- Add a case with one null-price ingredient: `complete=false` and the ingredient
-  in `missingIngredientIds`.
-- Add the Umundazi revenue-weighted allocation test (40 Big at 500, 85 Small
-  at 200).
+### Task 1: Base units and conversion
 
-**Verify:** `pnpm --filter @inema/domain test && pnpm --filter @inema/api test`.
-Remove the old constant-only "golden" assertions once real fixtures exist.
+**Files:** `packages/domain/src/units.ts`, `packages/domain/tests/units.test.ts`, `packages/domain/src/index.ts`
+
+**Interfaces:**
+- Consumes: `decimal.js`.
+- Produces:
+  - `type BaseUnit = "gram" | "piece" | "fraction" | "flat"`
+  - `type InputUnit = BaseUnit | "kg" | "g" | "ml" | "l" | "pc"`
+  - `resolvePurchaseUnit(type, opts?: { size?: Decimal.Value; packetBase?: BaseUnit; packetShare?: Decimal.Value }): { baseUnit: BaseUnit; baseQtyPerPurchaseUnit: Decimal }`
+  - `unitCost(price: Decimal.Value | null, baseQtyPerPurchaseUnit: Decimal.Value): Decimal | null`
+  - `toBase(qty: Decimal.Value, from: InputUnit, ingredientBase: BaseUnit): Decimal`
+  - `fromBaseForDisplay(qtyBase: Decimal.Value, base: BaseUnit): { value: Decimal; unit: string }`
+
+- [ ] **Step 1: Write failing tests in `packages/domain/tests/units.test.ts`**
+  Assert: `resolvePurchaseUnit("kg").baseQtyPerPurchaseUnit === 1000` with `baseUnit "gram"`; `resolvePurchaseUnit("packet", { size: 500, packetBase: "gram" }) === 500 gram`; `resolvePurchaseUnit("packet", { packetShare: "0.10", packetBase: "fraction" }) === 0.1 fraction`; `resolvePurchaseUnit("piece") === 1 piece`; `toBase("1.5","kg","gram") === 1500`; `toBase("2","pc","piece") === 2`; `toBase("1","kg","ml")` throws "unit family mismatch"; `unitCost(null,1000) === null`.
+- [ ] **Step 2: Run `pnpm --filter @inema/domain test` and confirm the new tests fail.**
+- [ ] **Step 3: Implement the signatures above in `units.ts`.** Keep all math in `Decimal`. Map `g/kg` to the `gram` family, `ml/l` to none of the new stored bases (throw), `pc` to `piece`, `fraction` and `flat` to themselves.
+- [ ] **Step 4: Run `pnpm --filter @inema/domain test`; all tests pass.**
+- [ ] **Step 5: Commit** `test(domain): gram piece fraction flat unit conversions`.
+
+### Task 2: Schema migration for the new plan
+
+**Files:** `apps/api/src/db/schema.ts`, new file in `apps/api/src/db/migrations/`, `apps/api/src/db/migrations/meta/`
+
+**Interfaces:**
+- Consumes: Task 1 `BaseUnit`.
+- Produces: Drizzle tables `users`, `roles` enum, `productionRequests`, `shopTransfers`, `shopStock`, `auditLog`, `productionBatchItems`; `baseUnit` enum values `["gram","piece","fraction","flat"]`; `type Role = "admin" | "worker" | "alimentation"`.
+
+**BLOCKED ON Q5, Q6, Q8, Q10, Q12** (base-unit migration, batch snapshots, request cardinality, leftover handling, audit scope). Do not start until answered. When unblocked:
+
+- [ ] **Step 1: Write a migration test** that applies all migrations to a fresh test database and asserts the new tables and enum values exist, and that `stock_movements` still rejects `UPDATE`/`DELETE` via the append-only trigger.
+- [ ] **Step 2: Run it and confirm it fails.**
+- [ ] **Step 3: Add the new tables and enums in `schema.ts` and generate a new Drizzle migration.** Never edit an already-applied migration. Remove the `stock_non_negative` check so negative stock can be recorded. Add `actorUserId` to mutating tables only if Q12 requires it.
+- [ ] **Step 4: Run `pnpm db:migrate` against the test database and confirm the migration test passes.**
+- [ ] **Step 5: Commit** `feat(db): add users, roles, workflow and audit tables`.
 
 ---
 
-## Phase B — API paths, layering and service correctness
+## Phase 2 — Authentication and authorization
 
-### G03 — Align REST paths with section 9b
-**Guide:** section 9b.  
-**Gap:** endpoints exist under the wrong prefixes or are missing.
+### Task 3: Phone + PIN auth service and routes
 
-Add the exact paths below. Keep the old paths as aliases only if an existing UI
-screen still calls them; remove aliases once the UI is updated.
+**Files:** `apps/api/src/services/auth.ts`, `apps/api/src/routes/auth.ts`, `apps/api/src/config.ts`, `apps/api/tests/auth.test.ts`
 
-- `GET /prices/export.csv`, `POST /prices/import?preview=true|false`,
-  `POST /prices/bulk`
-- `GET /products` — include tiers and prices
-- `GET /dashboard/today` — include last 7 days
-- `GET /settings`, `PATCH /settings`
-- `GET /export/all.csv` — full backup, not sales-only
-- `GET /production?from=&to=`, `GET /production/:id`
-- `GET /sales?date=` (keep `PUT /sales/day/:date`)
-- `PATCH /ingredients/:id` — rename and low-stock level
-- `POST /auth/logout` and `GET /health` need their tests (see G08)
+**Interfaces:**
+- Consumes: `users` table from Task 2.
+- Produces:
+  - `normalizePhone(phone: string): string` — `078...` and `+25078...` map to one canonical form.
+  - `hashPin(pin: string): Promise<string>`, `verifyPin(pin: string, hash: string): Promise<boolean>`.
+  - `login(phone: string, pin: string): Promise<{ token: string; user: PublicUser }>`.
+  - `PublicUser = { id: number; phone: string; role: Role; active: boolean }`.
+  - Routes: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`.
 
-**Verify:** `curl -b cookies` each path with a valid session and with no session;
-assert 200 and 401. Use `?from=2026-11-01&to=2026-11-30` for report paths.
+**BLOCKED ON Q7** (how the first admin and later users are created). Unblocked steps:
 
-### G04 — Enforce layering, errors and validation
-**Guide:** sections 3, 9b.  
-**Gap:** SQL in routes, missing error codes, coerced query not persisted,
-`startingStock` bypasses the ledger.
+- [ ] **Step 1: Write failing supertest tests** in `apps/api/tests/auth.test.ts`: valid `078...` login returns 200 and a session; `+25078...` form returns 200 for the same user; wrong PIN returns 401; inactive user returns 403; malformed phone returns 400; no session on `GET /auth/me` returns 401. Assert no `pin_hash` in any response.
+- [ ] **Step 2: Run the auth tests; confirm they fail.**
+- [ ] **Step 3: Implement `normalizePhone`, `hashPin`, `verifyPin`, `login` with a hash from `node:crypto` `scrypt` (salted), and signed httpOnly session cookies.** Rate-limit by normalized phone. Retire `APP_PIN`.
+- [ ] **Step 4: Run the tests; all pass. Run `pnpm check`.**
+- [ ] **Step 5: Commit** `feat(api): phone and hashed PIN authentication`.
 
-- Move every query out of `routes/reports.ts` into `services/reports.ts`.
-- Map domain errors to `NOT_FOUND` (404) and `CONFLICT` (409) in the central
-  error handler. Duplicate ingredient/recipe names and duplicate recipe items
-  must be 409.
-- Make `validate()` assign parsed `request.query` back to the request so
-  defaults like `scale=1` work.
-- Route `startingStock` through a transaction and a `restock` movement.
-- Validate dates with `z.string().date()` on batch/sale routes.
-- Add `?limit=&cursor=` where lists can grow.
-- Use Kigali time for "today", not `toISOString()`.
+### Task 4: Role guards and response filtering
 
-**Verify:** supertest asserts 404 for unknown ids, 409 for duplicates, and that
-creating an ingredient with `startingStock` writes exactly one `restock`
-movement.
+**Files:** `apps/api/src/middleware/auth.ts`, `apps/api/src/middleware/error.ts`, `apps/api/tests/rbac.test.ts`
 
-### G05 — Recipe input units and cost preview
-**Guide:** sections 5, 9, 9b.  
-**Gap:** recipe items only accept `qtyBase`; `toBase()` is unused in services.
+**Interfaces:**
+- Consumes: session token from Task 3.
+- Produces: `requireAuth`, `requireRole(...roles: Role[])`, `stripCostFields(payload, role)`; error codes `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_ERROR`.
 
-- Accept `g | kg | ml | l | pc` per item and convert to base with `toBase()`.
-  Reject unit-family mismatches (g vs ml).
-- `GET /recipes/:id/cost?scale=1` must return line costs, ingredient total,
-  overhead, total cost, per-unit cost, per-tier costs, `complete`,
-  `missingIngredientIds`.
-- Overhead stays flat when `scale` is not 1.
-
-**Verify:** supertest posts a recipe with `kg`, `l` and `pc` items and asserts
-the stored `qtyBase` values; posts `1 kg` into an `ml` ingredient and asserts
-400.
+- [ ] **Step 1: Write failing supertest tests** covering: every route group returns 401 without a token; a `worker` hitting an admin-only route returns 403; an `alimentation` user receives no `unitCostRwf`, `unit_cost_at_move_rwf`, `totalCostRwf`, `marginPct` or `grossProfit` fields in list/detail/reports responses; duplicates map to 409 `CONFLICT`; unknown ids map to 404 `NOT_FOUND`.
+- [ ] **Step 2: Run the tests; confirm they fail.**
+- [ ] **Step 3: Implement `requireRole` and attach it to admin-only routes; implement `stripCostFields` as a response guard in the services layer (never in routes); extend the central error handler.**
+- [ ] **Step 4: Run the tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): role guards and cost-field filtering`.
 
 ---
 
-## Phase C — Transactions, reports and real tests
+## Phase 3 — Inventory and cost engine
 
-### G06 — Production transaction safety
-**Guide:** section 9.  
-**Gap:** no `FOR UPDATE`, no ordering, no concurrency tests.
+### Task 5: Restock, valuation, frozen movement cost and low-stock warnings
 
-- Lock involved ingredients with `SELECT ... FOR UPDATE ORDER BY id`.
-- Reject `scale <= 0` with 400.
-- Keep the all-or-nothing shortfall behavior and the 409 shortfall shape
-  `{ ingredientId, name, need, have }`.
-- Write `production_use` movements with the effective line cost, including
-  recipe overrides.
+**Files:** `apps/api/src/services/stock.ts`, `apps/api/src/services/ingredients.ts`, `apps/api/src/routes/stock.ts`, `apps/api/tests/stock.test.ts`
 
-**Verify:** real-DB test: two concurrent batches that together exceed stock —
-one succeeds, one returns 409 and writes no rows. Add a rollback assertion:
-after a failed batch, `production_batches` and `stock_movements` counts are
-unchanged.
+**Interfaces:**
+- Consumes: `resolvePurchaseUnit`, `unitCost`, `weightedAverageCost` from Tasks 1; `stock_movements` from Task 2.
+- Produces:
+  - `restock(input: { ingredientId; qty; purchaseUnit; unitPriceRwf; valuationMode; actorUserId }): Promise<{ movementId; newUnitCost }>`
+  - `adjustStock`, `logWastage`, `listMovements`.
+  - Routes: `POST /stock/restock`, `POST /stock/adjust`, `POST /stock/wastage`, `GET /stock/movements`.
 
-### G07 — Reports correctness
-**Guide:** section 9.  
-**Gap:** unsold value uses price; incomplete warning ignores `costComplete`;
-no cost trend; sold-only tiers omitted.
+**BLOCKED ON Q3** (default valuation mode). Unblocked steps:
 
-- Unsold value = unsold units × tier unit **cost**.
-- Incomplete warning uses `production_batches.costComplete = false`.
-- Include tiers that have sales but no production in range.
-- Add ingredient cost trend from `stock_movements`.
-- Support day/week/month presets and Kigali timezone.
+- [ ] **Step 1: Write failing tests** with `TEST_DATABASE_URL`: restock `1 kg` at `2,000 RWF` stores `1,000 gram` and `unitCost "2"`; a second restock applies the chosen valuation mode; changing `unit_cost_rwf` leaves old `unit_cost_at_move_rwf` values unchanged; `logWastage` below zero returns warnings and still writes the ledger row; every stock change writes exactly one movement inside a transaction.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement the services and routes.** Use `Decimal` throughout. Never use `409` for low stock.
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): inventory valuation and frozen movement costs`.
 
-**Verify:** seed a batch with one missing price and assert the warning appears;
-assert unsold value equals cost × units, not price × units.
+### Task 6: Products, tiers with history, recipes and cost preview
 
-### G08 — Real supertest suite and test DB
-**Guide:** section 9b, section 15.  
-**Gap:** business routes have no supertest coverage; no DB reset.
+**Files:** `apps/api/src/services/products.ts`, `apps/api/src/services/recipes.ts`, `apps/api/src/routes/products.ts`, `apps/api/src/routes/recipes.ts`, `apps/api/tests/recipes.test.ts`
 
-- Configure `TEST_DATABASE_URL` (separate database or schema; do not point at
-  production data).
-- Add test setup that truncates all tables between tests, except the migration
-  bookkeeping table.
-- For **every** route in the section 9b table, add tests for:
-  1. happy path,
-  2. validation error (400),
-  3. unauthenticated access (401).
-- Add transaction tests for `restock` and `logBatch` (rollback + concurrency).
-- Delete the three `expect(true).toBe(true)` smoke tests or replace them with
-  real assertions.
+**Interfaces:**
+- Consumes: pricing and recipe tables from Task 2, `batchCost`, `effectiveUnitCost`.
+- Produces:
+  - `GET /products`, `GET /prices/tiers`, `POST /prices/tiers`, `PATCH /prices/tiers/:id`
+  - `GET /recipes`, `GET /recipes/:id`, `POST /recipes`, `PUT /recipes/:id`, `DELETE /recipes/:id`, `GET /recipes/:id/cost?scale=`
+  - `getRecipeCostPreview(recipeId, scale): { lines; ingredientCost; overhead; totalCost; perUnit; perTier; complete; missingIngredientIds }`
 
-**Verify:** `pnpm --filter @inema/api test` shows at least one test file per
-route group and no smoke-only files.
+**BLOCKED ON Q5, Q6** (tier labels/history model, batch snapshots). Section 3 prices are already resolved as authoritative. Unblocked steps:
+
+- [ ] **Step 1: Write failing supertest tests** for the 6 products and their tiers from `ORIGINAL_PLAN.md` section 3; recipe items posted in `kg`/`g`/`pc` stored as gram/piece; a `worker` getting 403 on tier updates; a missing price producing `complete:false` and `missingIngredientIds`, never cost `0`; `scale=2` doubling quantities but not overhead.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement services and thin routes; convert item input units with `toBase`; recompute all costs from lines and overhead.**
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): products tiers and live recipe cost preview`.
 
 ---
 
-## Phase D — UI screens and interaction
+## Phase 4 — Four batch modes
 
-### G09 — Home dashboard, titles and centralized copy
-**Guide:** sections 11.1, 11.2, 11.7, 11.8, 15.  
-**Gap:** Home is static; no page titles; copy hardcoded.
+### Task 7: Batch service with four modes and warning-based shortfalls
 
-- Build Home: Leaf profit block with Wheat 44px number, revenue/cost,
-  "Log sales" and "Log a batch" buttons, low-stock and price-missing lists with
-  links, empty state, last-7-days chart, loading/error states.
-- Add `metadata` titles in the form `Sales | INEMA BAKERY` for every route.
-- Move all UI strings into `lib/copy.ts`.
-- Use `Money`, `Qty`, `formatKigaliDate` and domain helpers instead of raw
-  `Number()` math in components.
+**Files:** `apps/api/src/services/production.ts`, `apps/api/src/routes/production.ts`, `apps/api/tests/production.test.ts`
 
-**Verify:** view at 360px and 1024px; assert no horizontal scroll and that
-tabular numerals appear on money/quantity values.
+**Interfaces:**
+- Consumes: Tasks 5 and 6.
+- Produces:
+  - `previewBatch(mode, payload): BatchEstimate`
+  - `logBatch(mode, payload): { batchId; warnings: Shortfall[] }`
+  - `BatchEstimate = { lines: Array<{ ingredientId; qtyBase: Decimal; unitCost: Decimal | null; lineCost: Decimal | null }>; ingredientCost: Decimal; overhead: Decimal; totalCost: Decimal; complete: boolean; missingIngredientIds: number[]; warnings: Shortfall[] }`
+  - `Shortfall = { ingredientId; name; need; have }`
+  - Routes: `POST /production/preview`, `POST /production`, `GET /production`, `GET /production/:id`
+  - Modes: `default`, `inline_override`, `custom`, `reverse_calculator`.
 
-### G10 — Missing routes and stubs
-**Guide:** section 11.4, 11.7.  
-**Gap:** missing `/settings`, `/sales/[date]`, `/production/[id]`; stubs for
-stock/recipe detail.
+**BLOCKED ON Q6, Q9** (persistence of overrides, multi-tier scale definition). Unblocked steps:
 
-- `/settings`: default low-stock threshold, download all data CSV, app version,
-  log out.
-- `/sales/[date]`: existing behavior driven by the route date.
-- `/production/[id]`: cost breakdown, outputs, movements created.
-- `/stock/[id]`: stock, unit cost, purchase info, stock value, movement history.
-- `/recipes/[id]`: full recipe with items, yields, cost preview and edit link.
-- Production history must fetch real batches; remove the always-empty state.
-
-**Verify:** click every navigation item and every linked button; no 404s and no
-placeholder prose.
-
-### G11 — Make primary actions work
-**Guide:** section 11.7.  
-**Gap:** "Log batch" and "Import CSV" are dead; no save feedback.
-
-- `Log batch`: call `POST /production`, show toast "Batch saved", refresh list.
-- `Import CSV`: file input → `POST /prices/import?preview=true` → preview of
-  matched/unmatched/changed → `?preview=false` to apply.
-- Restock/Adjust/Wastage sheets on stock detail, with live new average cost on
-  restock and confirmation sheets that state the effect.
-- Sales save: one row per tier per payment method, per-method subtotals,
-  success toast with total, state preserved on failure.
-- Recipe save with yields, overhead, overrides and duplicate guard.
-
-**Verify:** complete each flow with a real browser/dev server against the API;
-confirm DB rows and toast text.
-
-### G12 — Sheet forms, states and accessibility
-**Guide:** sections 11.3, 11.6, 11.8.  
-**Gap:** forms are full pages; BottomSheet and Toast unused; no confirmations;
-partial loading/empty/error coverage.
-
-- Use BottomSheet on phones and centered Dialog from 768px for all forms.
-- Add sticky action bars with 48px targets and safe-area insets.
-- Add skeleton/empty/error-with-retry to every list and form.
-- Destructive actions confirm in a sheet.
-- Add labels, `aria-describedby`, visible focus (2px wheat + ink outline),
-  Escape/focus handling in sheets, ARIA semantics on segmented controls and
-  chips. Replace `×` glyphs with lucide icons.
-
-**Verify:** keyboard-only pass at 360px; all controls reachable and labelled.
-
-### G13 — PWA installability
-**Guide:** sections 11.1, 11.8.  
-**Gap:** one SVG icon, no service worker, no icon metadata.
-
-- Add 192px and 512px maskable PNG icons in `public/brand/`.
-- Add favicon/icon metadata in `layout.tsx`.
-- Add a basic service worker that caches the app shell only; data stays
-  online-first. Register it in the client.
-- Keep manifest `name=INEMA BAKERY`, `short_name=INEMA`, theme/background tokens,
-  `display=standalone`.
-
-**Verify:** Chrome install prompt appears; `manifest.webmanifest` and all icon
-URLs return 200.
-
-### G14 — Reports and charts
-**Guide:** section 11.7.  
-**Gap:** period toggle is decorative; no tier cards, chart, unsold, low stock,
-usage or incomplete banner.
-
-- Make Day/Week/Month and DateNav change the request range.
-- Render 2x2 stat tiles, per-tier cards with margin, lazy-loaded recharts
-  revenue-vs-cost chart, unsold stock/value, low stock, top ingredient usage by
-  cost, and incomplete-cost banner linking to Prices.
-
-**Verify:** switch periods and assert network requests and values change.
+- [ ] **Step 1: Write failing tests:** `default` uses the saved recipe unchanged; `inline_override` changes one line and leaves `recipe_items` untouched; `custom` accepts arbitrary lines; `reverse_calculator` with target 26 units against a 13-unit recipe scales 2x; low/negative stock returns `warnings` and still writes batch + ledger rows; cost is recomputed from snapshot lines + overhead; two concurrent batches do not lose updates.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement with `SELECT ... FOR UPDATE ORDER BY id` on affected ingredients; write per-batch line snapshots and movements with frozen costs; remove the all-or-nothing shortfall throw.**
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): four batch creation modes with warnings`.
 
 ---
 
-## Phase E — Deployment and final audit
+## Phase 5 — Bakery to shop
 
-### G15 — Deployment and hygiene fixes
-**Guide:** sections 9b, 13.  
-**Gap:** broken Dockerfile, no DB pool close, request id not in logs, no CSV
-limit, missing migration snapshot.
+### Task 8: Production requests and shop transfers
 
-- Fix `packages/domain` build so `dist` exists (remove `noEmit` for the build
-  config or emit to a dedicated config).
-- Fix API `tsconfig` output path so `apps/api/dist/index.js` exists, or update
-  the Dockerfile CMD to the real emitted path.
-- Run migrations on deploy.
-- Close all DB pools on SIGTERM.
-- Inject request id into every pino log line.
-- Add a 1 MB CSV upload path with its own limit.
-- Generate the missing `0001_snapshot.json` for the settings migration.
-- Add a tested restore command sequence to `docs/RESTORE.md`.
+**Files:** `apps/api/src/services/requests.ts`, `apps/api/src/services/transfers.ts`, routes and tests
 
-**Verify:** `docker build -f apps/api/Dockerfile .` succeeds and the container
-serves `/health`; `pnpm db:generate` reports no drift.
+**Interfaces:**
+- Consumes: Tasks 2, 4, 7.
+- Produces:
+  - `GET /production-requests`, `POST /production-requests`, `PATCH /production-requests/:id`
+  - `GET /shop-transfers`, `POST /shop-transfers`, `POST /shop-transfers/:id/confirm`
+  - statuses `pending | in_progress | fulfilling | fulfilled | cancelled`
 
-### G16 — Final section 15 audit
-Do not stop until every line below is true:
+**BLOCKED ON Q8** (split/merge cardinality, who creates a transfer, confirmation gate). Unblocked steps:
 
-- [ ] `pnpm check` is green.
-- [ ] Domain and services have real tests, including fixture-derived golden totals.
-- [ ] Every section 9b route has supertest coverage (happy, 400, 401).
-- [ ] An ingredient with no price flows through recipes as "price missing".
-- [ ] A short batch writes nothing and lists each shortfall.
-- [ ] Daily sales can be entered on a phone in under a minute.
-- [ ] Every section 11.7 screen exists and works at 360px with bottom nav,
-      no horizontal scroll, 48px targets, lucide icons and all three states.
-- [ ] INEMA BAKERY appears in page titles, header/sidebar, login and manifest;
-      the app is installable.
-- [ ] Reports show profit on units sold, margin per tier, unsold value, low stock.
-- [ ] Deployed behind the PIN, backups running, README explains price import.
-- [ ] Every `Gxx` task above is ticked and has a handoff line.
+- [ ] **Step 1: Write failing tests** for create → in_progress → fulfilled, links to a batch, shop stock increasing only on confirm, `alimentation` can create requests but cannot create batches, `worker` can fulfil but cannot confirm receipt.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement services and routes with role guards and append-only status transitions.**
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): production requests and shop transfers`.
+
+### Task 9: Shop sales, leftovers and reconciliation
+
+**Files:** `apps/api/src/services/shop.ts`, `apps/api/src/routes/shop.ts`, `apps/api/tests/shop.test.ts`
+
+**Interfaces:**
+- Consumes: Task 8, `sales` table, `paymentMethod` enum.
+- Produces:
+  - `GET /shop/sales?date=`, `PUT /shop/sales/day/:date`, `POST /shop/end-of-day`
+  - `getShopBalance(productTierId): { sent; sold; unsoldOrWasted; balance }`
+  - `reconcile(date): { expected; counted; variance }`
+
+**BLOCKED ON Q10, Q11** (leftover/wastage semantics, reconciliation fields). Unblocked steps:
+
+- [ ] **Step 1: Write failing tests:** a transfer alone leaves revenue at `0`; recording `unitsSold` creates revenue via `Decimal`; balance = `sent - sold - unsold_or_wasted`; cash/MoMo variance is computed and stored; `alimentation` cannot read ingredient costs; zero revenue reports `0.0%`/`N/A`.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement the service and routes; price snapshots are taken from the tier at sale time; all math uses `Decimal`.**
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): shop sales stock balance and reconciliation`.
 
 ---
 
-## 4. Handoff log
+## Phase 6 — Reporting
 
-Append one line per completed `Gxx` task: `date | tool | task | notes`.
+### Task 10: Profit, margin, breakdowns and exports
 
-2026-11-22 | OpenCode | audit | Created this guide after auditing code and the live Aiven DB; STATUS.md `[x]` marks do not reflect section 15 completion. First task is G01.
+**Files:** `apps/api/src/services/reports.ts`, `apps/api/src/routes/reports.ts`, `apps/api/tests/reports.test.ts`, `packages/domain/src/costing.ts`
+
+**Interfaces:**
+- Consumes: Tasks 7 and 9.
+- Produces:
+  - `GET /reports/summary?from=&to=` → `{ revenue; productionCost; wastageImpact; grossProfit; marginPct; costToRevenuePct }`
+  - `GET /reports/by-product`, `GET /reports/by-tier`, `GET /reports/ingredient-cost-share`, `GET /reports/export?format=csv|json`
+  - `safePercent(numerator, denominator): Decimal | null` — returns `null` for zero denominator.
+
+- [ ] **Step 1: Write failing tests** with seeded batches and sales: expected revenue is computed from the seeded section 3 tier prices (never the obsolete constant `127500`), production cost from seeded batch lines, gross profit = revenue − cost, margin = profit / revenue × 100, cost-to-revenue = cost / revenue × 100; zero revenue returns `0.0%`/`N/A`, never `NaN`; an unsold batch contributes to wastage impact but never revenue; `alimentation` gets 403 on this whole group; CSV/JSON exports include product, tier and ingredient-share rows.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement the domain helper and move all SQL into `services/reports.ts`; use Kigali local dates for day/week/month presets.**
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(api): profit margin breakdowns and exports`.
+
+### Task 11: Seed data and golden fixtures
+
+**Files:** `apps/api/src/db/seedData.ts`, `apps/api/src/db/seed.ts`, `apps/api/tests/seed.test.ts`
+
+**Interfaces:**
+- Consumes: Task 2 tables, `ORIGINAL_PLAN.md` section 3 values.
+- Produces: idempotent seed of 15 ingredients, 6 products, their tiers, base recipes, overheads and overrides, plus the first admin user from Q7.
+
+**BLOCKED ON Q7** (first admin onboarding). Section 3 prices are already resolved as authoritative. Unblocked steps:
+
+- [ ] **Step 1: Write a failing test** that runs the seed twice against a clean test DB, then asserts exact row counts, each product's tiers from `ORIGINAL_PLAN.md` section 3, each base yield, and costs derived from seeded lines — not hardcoded totals.
+- [ ] **Step 2: Run it; confirm it fails.**
+- [ ] **Step 3: Implement idempotent upserts by natural key.**
+- [ ] **Step 4: Run test and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(db): seed owner plan ingredients tiers and recipes`.
+
+---
+
+## Phase 7 — Web UI
+
+### Task 12: Phone/PIN login and role-aware shell
+
+**Files:** `apps/web/src/app/login/page.tsx`, `apps/web/src/components/app-shell.tsx`, `apps/web/src/middleware.ts`, `apps/web/src/lib/copy.ts`, `apps/web/tests/`
+
+**Interfaces:**
+- Consumes: Task 3 API.
+- Produces: login form with phone + PIN, role-gated nav, `PublicUser` from `/auth/me`.
+
+- [ ] **Step 1: Write failing component tests:** login submits normalized phone and PIN; an `alimentation` user never sees cost/profit nav items; a `worker` sees batch modes but not price tiers; icon-only buttons have aria-labels.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement login, role-aware shell and a `role` guard in middleware; add all strings to `copy.ts`; add `Sales | INEMA BAKERY` style metadata.**
+- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `feat(web): phone PIN login and role-aware navigation`.
+
+### Task 13: Core screens for each role
+
+**Files:** screens under `apps/web/src/app/` for inventory, prices, recipes, production (4 modes), requests, transfers, shop sales, reports, settings, audit, and admin user management with the activation toggle.
+
+**Interfaces:**
+- Consumes: Tasks 5–11 API routes.
+
+- [ ] **Step 1: Write failing component tests** for: 1-tap batch, inline override does not change saved recipe, reverse calculator preview shows scaled qty and cost, low-stock warning still allows save, transfer does not show as revenue, reports show all six metrics with zero-revenue `N/A`, and sensitive fields are absent for `worker`/`alimentation`.
+- [ ] **Step 2: Run them; confirm they fail.**
+- [ ] **Step 3: Implement screens with bottom sheets, sticky action bars, `inputMode`, loading/empty/error states, `Money`/`Qty` formatting and token-only styling. Load `frontend-design` skill first.**
+- [ ] **Step 4: Run tests and `pnpm check`; verify at 360px and 1024px with no horizontal scroll.**
+- [ ] **Step 5: Commit** `feat(web): role-specific bakery and shop screens`.
+
+### Task 14: PWA and page metadata
+
+**Files:** `apps/web/src/app/manifest.ts`, `apps/web/src/app/layout.tsx`, `apps/web/public/`, client registration
+
+- [ ] **Step 1: Write a failing test** asserting manifest `name=INEMA BAKERY`, `short_name=INEMA`, 192px and 512px maskable PNG icons, and a registered service worker that caches only the app shell.
+- [ ] **Step 2: Run it; confirm it fails.**
+- [ ] **Step 3: Add icons, metadata, viewport/theme tokens, service worker and registration.**
+- [ ] **Step 4: Run test and `pnpm check`; confirm all asset URLs return 200.**
+- [ ] **Step 5: Commit** `feat(web): installable PWA metadata and icons`.
+
+---
+
+## Phase 8 — Ops and final audit
+
+### Task 15: Deployment and hygiene
+
+**Files:** `apps/api/Dockerfile`, `apps/api/tsconfig.json`, `packages/domain/tsconfig.json`, `apps/api/src/index.ts`, `apps/api/src/app.ts`, `apps/api/src/middleware/requestId.ts`, `docs/RESTORE.md`
+
+- [ ] **Step 1: Write a failing check** that `docker build -f apps/api/Dockerfile .` succeeds and the container serves `/health`, and that `pnpm db:generate` reports no drift.
+- [ ] **Step 2: Run it; confirm it fails.**
+- [ ] **Step 3: Fix domain emit path, API dist path, DB pool shutdown, request-id in pino logs, CSV size limit, missing migration snapshot, and document a tested restore sequence.**
+- [ ] **Step 4: Run the check and `pnpm check`; all pass.**
+- [ ] **Step 5: Commit** `fix(ops): build shutdown logging and migration hygiene`.
+
+### Task 16: Final original-plan audit
+
+Do not stop until every box in `docs/ORIGINAL_PLAN.md` section 8 is ticked and verified, every Qn above is answered, every task here is ticked with a handoff line, and a fresh reviewer confirms the five Review Focus behaviors with real tests.
+
+---
+
+## Handoff log
+
+Append one line per task: `date | tool | task | notes`.
+
+2026-11-22 | OpenCode | docs | Replaced BUILD_GUIDE-derived gap guide with the owner's original plan as source of truth; updated AGENTS.md and copilot instructions; recorded Q1–Q12 as blockers instead of guessing. First unblocked task is Task 1.
