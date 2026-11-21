@@ -18,7 +18,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] D03 lib/format.ts (RWF money, quantity auto-scaling, Kigali dates) with tests; lib/copy.ts
 - [x] D04 AppShell: bottom tab bar (Home, Sales, Bake, Stock, More + More sheet) under 768px, sidebar from 768px, PageHeader, StickyActionBar, safe-area insets
 - [x] D05 Shared components from section 11.6 (BottomSheet, Money, Qty, QtyStepper, UnitPicker, StatusBadge, StatTile, EmptyState, ErrorState, Skeleton, Toast, SegmentedControl, DateNav, SearchField, FilterChips)
-- [ ] D06 /login PIN screen UI wired to POST /api/v1/auth/login (needs A02, A03) + PWA manifest, icons, theme color, viewport-fit=cover (brand: INEMA BAKERY)
+- [x] D06 /login PIN screen UI wired to POST /api/v1/auth/login (needs A02, A03) + PWA manifest, icons, theme color, viewport-fit=cover (brand: INEMA BAKERY)
 - [ ] D07 Kitchen-sink page /dev/ui showing every shared component at 360px (remove before release)
 
 ## Phase 1 — Schema
@@ -73,3 +73,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | handoff | D01-D03 and A01-A03 are complete and committed with green checks; next task is D04 AppShell, then continue in STATUS order.
 2026-11-21 | Copilot SDK in VS Code | D04 | Added responsive AppShell navigation, More page, PageHeader, sticky action bar, and mobile/desktop layout behavior; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | D05 | Added shared sheet, formatting, status, feedback, navigation, search, filter, and stepper components in one reusable UI module; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | D06 | Added the PIN login keypad, auth wiring, PWA manifest/icon, theme color, and viewport-fit metadata; no schema changes.

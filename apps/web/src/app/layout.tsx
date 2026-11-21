@@ -9,6 +9,7 @@ const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", displa
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
+      <head><meta name="theme-color" content="#1F5B3A" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /></head>
       <body><Providers><AppShell>{children}</AppShell></Providers></body>
     </html>
   );
