@@ -13,6 +13,7 @@ import { ingredientsRouter } from "./routes/ingredients.js";
 import { recipesRouter } from "./routes/recipes.js";
 import { stockRouter } from "./routes/stock.js";
 import { productionRouter } from "./routes/production.js";
+import { salesRouter } from "./routes/sales.js";
 
 export function createApp(
   webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000",
@@ -39,6 +40,7 @@ export function createApp(
   if (process.env.DATABASE_URL) app.use("/api/v1/recipes", recipesRouter(createDb().db));
   if (process.env.DATABASE_URL) app.use("/api/v1/stock", stockRouter(createDb().db));
   if (process.env.DATABASE_URL) app.use("/api/v1/production", productionRouter(createDb().db));
+  if (process.env.DATABASE_URL) app.use("/api/v1/sales", salesRouter(createDb().db));
   app.post("/api/v1/_validation-smoke", validate(z.object({
     body: z.object({ value: z.string().min(1) }),
     params: z.object({}),
