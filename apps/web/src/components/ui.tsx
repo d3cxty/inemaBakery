@@ -1,0 +1,32 @@
+"use client";
+
+import { useState } from "react";
+import { Icon } from "./icons";
+import { formatMoney, formatQuantity } from "../lib/format";
+
+export function BottomSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  if (!open) return null;
+  return <div className="fixed inset-0 z-30 bg-ink/30" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}><section className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-surface p-4 md:inset-1/4 md:rounded-2xl" onClick={(event) => event.stopPropagation()}><div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl">{title}</h2><button className="min-h-12 min-w-12" aria-label="Close" onClick={onClose}>×</button></div>{children}</section></div>;
+}
+
+export function Money({ value }: { value: string | number }) { return <span className="font-tabular">{formatMoney(value)}</span>; }
+export function Qty({ value, unit }: { value: string | number; unit: "g" | "ml" | "pc" }) { return <span className="font-tabular">{formatQuantity(value, unit)}</span>; }
+export function QtyStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return <div className="flex items-center gap-2"><button className="min-h-12 min-w-12 rounded-xl border border-mist" aria-label="Decrease quantity" onClick={() => onChange(Math.max(0, value - 1))}><Icon name="minus" /></button><span className="min-w-8 text-center font-tabular">{value}</span><button className="min-h-12 min-w-12 rounded-xl border border-mist" aria-label="Increase quantity" onClick={() => onChange(value + 1)}><Icon name="add" /></button></div>;
+}
+export function UnitPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" value={value} onChange={(event) => onChange(event.target.value)}><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="l">l</option><option value="pc">pc</option></select>; }
+export function StatusBadge({ status, label }: { status: "ok" | "low" | "missing"; label: string }) { return <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm ${status === "ok" ? "bg-leaf-soft text-leaf" : "bg-berry-soft text-berry"}`}><Icon name={status === "ok" ? "ok" : status === "low" ? "low" : "prices"} size={16} />{label}</span>; }
+export function StatTile({ label, value, accent = false }: { label: string; value: React.ReactNode; accent?: boolean }) { return <div className={`rounded-xl border border-mist p-4 ${accent ? "bg-leaf text-wheat" : "bg-surface"}`}><p className="text-sm text-ink-muted">{label}</p><p className="mt-1 font-heading text-2xl font-semibold font-tabular">{value}</p></div>; }
+export function EmptyState({ icon = "ingredient", message, action }: { icon?: "ingredient" | "product"; message: string; action?: React.ReactNode }) { return <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-mist p-8 text-center"><Icon name={icon} size={40} className="text-ink-muted" /><p>{message}</p>{action}</div>; }
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="rounded-xl border border-berry bg-berry-soft p-4 text-berry"><p>{message}</p>{onRetry ? <button className="mt-3 min-h-12 rounded-xl border border-berry px-4" onClick={onRetry}>Retry</button> : null}</div>; }
+export function Skeleton({ className = "" }: { className?: string }) { return <div className={`animate-pulse rounded-xl bg-mist ${className}`} aria-hidden="true" />; }
+export function Toast({ message }: { message: string }) { return <div role="status" className="fixed bottom-20 left-4 right-4 z-40 rounded-xl bg-ink p-4 text-surface md:bottom-4 md:left-auto">{message}</div>; }
+export function SegmentedControl({ options, value, onChange }: { options: string[]; value: string; onChange: (value: string) => void }) { return <div className="flex gap-1 rounded-xl bg-leaf-soft p-1">{options.map((option) => <button key={option} className={`min-h-12 flex-1 rounded-lg px-3 ${option === value ? "bg-surface text-leaf" : "text-ink-muted"}`} onClick={() => onChange(option)}>{option}</button>)}</div>; }
+export function DateNav({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <div className="flex items-center justify-between"><button className="min-h-12 min-w-12" aria-label="Previous date" onClick={() => onChange(value)}><Icon name="prev" /></button><span>{value}</span><button className="min-h-12 min-w-12" aria-label="Next date" onClick={() => onChange(value)}><Icon name="next" /></button></div>; }
+export function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <label className="flex min-h-12 items-center gap-2 rounded-xl border border-mist bg-surface px-3"><Icon name="search" /><input className="min-w-0 flex-1 bg-transparent outline-none" placeholder="Search" value={value} onChange={(event) => onChange(event.target.value)} /></label>; }
+export function FilterChips({ options, value, onChange }: { options: string[]; value: string; onChange: (value: string) => void }) { return <div className="flex gap-2 overflow-x-auto">{options.map((option) => <button key={option} className={`min-h-12 whitespace-nowrap rounded-full border px-4 ${option === value ? "border-leaf bg-leaf-soft text-leaf" : "border-mist"}`} onClick={() => onChange(option)}>{option}</button>)}</div>; }
+
+export function useDisclosure(initial = false) {
+  const [open, setOpen] = useState(initial);
+  return { open, onOpen: () => setOpen(true), onClose: () => setOpen(false) };
+}
