@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { createDb } from "../db/client.js";
 import { requireAuth } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
-import { createRecipe, deleteRecipe, getRecipe, getRecipeCostPreview, listProducts, listRecipes } from "../services/recipes.js";
+import { createRecipe, deleteRecipe, getRecipe, getRecipeCostPreview, listProducts, listRecipes, updateRecipe } from "../services/recipes.js";
 
 const empty = z.object({});
 const idSchema = z.object({ body: empty, params: z.object({ id: z.coerce.number().int().positive() }), query: empty });
@@ -14,7 +14,7 @@ export function recipesRouter(db: ReturnType<typeof createDb>["db"]) {
   router.get("/products", async (_request, response, next) => { try { response.json(await listProducts(db)); } catch (error) { next(error); } });
   router.get("/", async (_request, response, next) => { try { response.json(await listRecipes(db)); } catch (error) { next(error); } });
   router.post("/", validate(createSchema), async (request, response, next) => { try { response.status(201).json(await createRecipe(db, request.body)); } catch (error) { next(error); } });
-  router.put("/:id", validate(createSchema.extend({ params: z.object({ id: z.coerce.number().int().positive() }) })), async (request, response, next) => { try { await deleteRecipe(db, Number(request.params.id)); response.status(201).json(await createRecipe(db, request.body)); } catch (error) { next(error); } });
+  router.put("/:id", validate(createSchema.extend({ params: z.object({ id: z.coerce.number().int().positive() }) })), async (request, response, next) => { try { response.json(await updateRecipe(db, Number(request.params.id), request.body)); } catch (error) { next(error); } });
   router.delete("/:id", validate(idSchema), async (request, response, next) => { try { await deleteRecipe(db, Number(request.params.id)); response.status(204).send(); } catch (error) { next(error); } });
   router.get("/:id", validate(idSchema), async (request, response, next) => { try { response.json(await getRecipe(db, Number(request.params.id))); } catch (error) { next(error); } });
   router.get("/:id/cost", validate(idSchema), async (request, response, next) => { try { response.json(await getRecipeCostPreview(db, Number(request.params.id))); } catch (error) { next(error); } });

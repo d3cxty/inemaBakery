@@ -32,3 +32,14 @@ export async function getRecipeCostPreview(db: Db, id: number) {
   return batchCost(ingredientRows, recipe.overheadCostRwf);
 }
 export async function deleteRecipe(db: Db, id: number) { await db.delete(recipes).where(eq(recipes.id, id)); }
+export async function updateRecipe(db: Db, id: number, input: Parameters<typeof createRecipe>[1]) {
+  return db.transaction(async (tx) => {
+    const [recipe] = await tx.update(recipes).set({ productId: input.productId, name: input.name, overheadLabel: input.overheadLabel, overheadCostRwf: input.overheadCostRwf ?? "0" }).where(eq(recipes.id, id)).returning();
+    if (!recipe) throw new Error("Recipe not found");
+    await tx.delete(recipeItems).where(eq(recipeItems.recipeId, id));
+    await tx.delete(recipeYields).where(eq(recipeYields.recipeId, id));
+    if (input.items?.length) await tx.insert(recipeItems).values(input.items.map((item) => ({ ...item, recipeId: id })));
+    if (input.yields?.length) await tx.insert(recipeYields).values(input.yields.map((yieldRow) => ({ ...yieldRow, recipeId: id })));
+    return getRecipe(tx as never as Db, id);
+  });
+}
