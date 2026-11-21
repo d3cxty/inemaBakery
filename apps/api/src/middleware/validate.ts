@@ -17,7 +17,6 @@ export function validate(schema: ZodType): RequestHandler {
     }
     request.body = result.data.body;
     request.params = result.data.params;
-    request.query = result.data.query;
     next();
   };
 }
