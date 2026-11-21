@@ -1,4 +1,5 @@
 # STATUS
+> Completion work is tracked in `docs/GAP_CLOSURE_GUIDE.md`. This file is now a historical handoff log; its `[x]` marks do not mean section 15 is satisfied.
 Rule: take the FIRST unchecked task. Finish, test, commit, tick, add a handoff line. Any agent/tool may continue.
 All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
