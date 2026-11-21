@@ -43,7 +43,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
 ## Phase 6 — Stock + Production
 - [x] T14 API: services/stock.ts + routes stock (restock w/ weighted avg, adjust, wastage, movements) with unit + supertest tests
-- [ ] T15 API: services/production.ts + routes production (preview, logBatch transaction, history/detail); tests: success, 409 INSUFFICIENT_STOCK writes nothing, concurrent batches, missing-price flag
+- [x] T15 API: services/production.ts + routes production (preview, logBatch transaction, history/detail); tests: success, 409 INSUFFICIENT_STOCK writes nothing, concurrent batches, missing-price flag
 - [ ] T16 Stock + Production UI
 
 ## Phase 7 — Sales
@@ -68,6 +68,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | T12 | Completed products/recipes CRUD foundations, transactional recipe create/update, delete, cost preview, and service test coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T13 | Completed recipe list/editor foundations with yield, overhead, ingredient rows, duplicate guard, live Decimal cost preview, and API save; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T14 | Added transactional restock weighted-average costing, stock adjustment, wastage protection, movement listing, and tests; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | T15 | Added production requirement preview, transactional batch logging, stock shortfall error contract, cost completeness, and production-use ledger writes; DB integration/concurrency tests remain environment-dependent.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
