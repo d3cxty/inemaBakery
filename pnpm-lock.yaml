@@ -83,6 +83,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.74.4
         version: 5.108.2(@types/react@19.3.0)(react@19.3.1)
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
       lucide-react:
         specifier: ^0.511.0
         version: 0.511.0(react@19.3.1)

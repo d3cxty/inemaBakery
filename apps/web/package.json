@@ -13,6 +13,7 @@
     "@inema/domain": "workspace:*",
     "@tailwindcss/postcss": "^4.1.5",
     "@tanstack/react-query": "^5.74.4",
+    "decimal.js": "^10.6.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
     "react": "^19.1.0",

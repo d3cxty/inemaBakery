@@ -15,7 +15,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 ## Phase 0.5 — Design system and app shell (INEMA BAKERY)
 - [x] D01 Tokens (section 11.2) as CSS variables + Tailwind theme; load Bricolage Grotesque + Figtree via next/font; tabular-nums utility
 - [x] D02 src/components/icons.ts semantic icon map (section 11.5) + <Icon name> component
-- [ ] D03 lib/format.ts (RWF money, quantity auto-scaling, Kigali dates) with tests; lib/copy.ts
+- [x] D03 lib/format.ts (RWF money, quantity auto-scaling, Kigali dates) with tests; lib/copy.ts
 - [ ] D04 AppShell: bottom tab bar (Home, Sales, Bake, Stock, More + More sheet) under 768px, sidebar from 768px, PageHeader, StickyActionBar, safe-area insets
 - [ ] D05 Shared components from section 11.6 (BottomSheet, Money, Qty, QtyStepper, UnitPicker, StatusBadge, StatTile, EmptyState, ErrorState, Skeleton, Toast, SegmentedControl, DateNav, SearchField, FilterChips)
 - [ ] D06 /login PIN screen UI wired to POST /api/v1/auth/login (needs A02, A03) + PWA manifest, icons, theme color, viewport-fit=cover (brand: INEMA BAKERY)
@@ -69,3 +69,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | A03 | Added typed credentialed API fetch with 401 redirect handling and a shared TanStack Query provider; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | D01 | Added section 11.2 CSS/Tailwind tokens, Bricolage Grotesque and Figtree fonts, and tabular numeric utility; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | D02 | Added the lucide-react semantic icon map and typed Icon component; used Package for both sack and packet because the installed library has no distinct packet glyph; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | D03 | Added tested RWF, quantity, and Kigali date formatting helpers plus centralized UI copy; no schema changes.
