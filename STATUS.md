@@ -8,7 +8,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] T03 CI-lite: pnpm lint && pnpm typecheck && pnpm test as one `pnpm check` script
 
 ## Phase 0.7 — Express API skeleton and web client
-- [ ] A01 apps/api: app factory + server (config.ts env validation, helmet, cors to WEB_ORIGIN, cookie-parser, pino-http + request id, central error handler with the error format in section 9b, validate() middleware, GET /health, graceful shutdown) with supertest tests
+- [x] A01 apps/api: app factory + server (config.ts env validation, helmet, cors to WEB_ORIGIN, cookie-parser, pino-http + request id, central error handler with the error format in section 9b, validate() middleware, GET /health, graceful shutdown) with supertest tests
 - [ ] A02 Auth: POST /auth/login (constant-time PIN check, signed httpOnly cookie, rate limit), POST /auth/logout, GET /auth/me, requireAuth middleware; supertest tests (wrong PIN, rate limit, protected route returns 401)
 - [ ] A03 apps/web: next.config rewrite /api/:path* -> API_URL; lib/api.ts typed fetch client (credentials, error mapping to the section 9b error shape); TanStack Query provider; global 401 handler redirecting to /login
 
@@ -64,3 +64,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 ## Handoff log
 (append one line per completed task: date | tool | task | notes)
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
