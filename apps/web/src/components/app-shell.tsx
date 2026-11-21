@@ -38,7 +38,7 @@ function NavigationLink({ item, pathname }: { item: (typeof primaryNavigation)[n
 
 export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
-  if (pathname === "/login") return <>{children}</>;
+  if (pathname === "/login" || pathname.startsWith("/dev")) return <>{children}</>;
   return (
     <div className="min-h-screen bg-flour">
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-mist bg-surface p-4 md:block">
