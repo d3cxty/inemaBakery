@@ -75,3 +75,7 @@ export const sales = pgTable("sales", {
   check("units_non_negative", sql`${table.unitsSold} >= 0`),
   check("revenue_matches", sql`${table.totalRevenueRwf} = ${table.unitsSold} * ${table.unitPriceRwf}`)
 ]);
+export const settings = pgTable("settings", {
+  key: varchar("key", { length: 80 }).primaryKey(),
+  value: varchar("value", { length: 200 })
+});

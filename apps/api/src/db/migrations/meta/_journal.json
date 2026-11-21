@@ -8,6 +8,13 @@
       "when": 1795295776888,
       "tag": "0000_kind_pepper_potts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795295777000,
+      "tag": "0001_settings",
+      "breakpoints": true
     }
   ]
 }

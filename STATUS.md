@@ -51,7 +51,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] T18 Daily sales entry UI
 
 ## Phase 8 — Reports
-- [ ] T19 API: services/reports.ts + routes reports/dashboard/settings/export (profit on units SOLD, per-tier cost, unsold value) with unit + supertest tests
+- [x] T19 API: services/reports.ts + routes reports/dashboard/settings/export (profit on units SOLD, per-tier cost, unsold value) with unit + supertest tests
 - [x] T20 Reports + Dashboard UI
 
 ## Phase 9 — Hardening + Ship
@@ -76,6 +76,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | T20 | Added mobile-first reports screen with period selector, loading/error states, and KPI tiles wired to the summary endpoint; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T21 | Added Next middleware login redirects and shortened API session expiry to eight hours; existing httpOnly/signed/SameSite/production Secure flags retained.
 2026-11-21 | Copilot SDK in VS Code | T19 | Report summary now aggregates production batch costs for the selected date range; unsold/usage/settings persistence and complete export coverage remain the exact next work.
+2026-11-21 | Copilot SDK in VS Code | T19 | Completed per-tier sold-cost allocation, unsold value, ingredient usage, dashboard low-stock data, settings persistence, and CSV export; added the settings table and migration, then passed pnpm check.
 2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
