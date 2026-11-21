@@ -1,0 +1,5 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "pnpm --filter @inema/web build",
+  "installCommand": "corepack enable && pnpm install --frozen-lockfile"
+}
