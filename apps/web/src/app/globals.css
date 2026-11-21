@@ -1,1 +1,44 @@
 @import "tailwindcss";
+
+:root {
+  --flour: #f6f7f2;
+  --surface: #ffffff;
+  --ink: #17211b;
+  --ink-muted: #5b685f;
+  --mist: #dde3da;
+  --leaf: #1f5b3a;
+  --leaf-soft: #e3efe7;
+  --wheat: #f2b705;
+  --sky: #1b8fcb;
+  --berry: #b3261e;
+  --berry-soft: #fbe9e7;
+}
+
+@theme inline {
+  --color-flour: var(--flour);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-mist: var(--mist);
+  --color-leaf: var(--leaf);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-wheat: var(--wheat);
+  --color-sky: var(--sky);
+  --color-berry: var(--berry);
+  --color-berry-soft: var(--berry-soft);
+  --font-heading: var(--font-bricolage);
+  --font-body: var(--font-figtree);
+}
+
+html {
+  background: var(--flour);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-figtree), sans-serif;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}

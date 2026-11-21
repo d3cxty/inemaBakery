@@ -13,7 +13,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] A03 apps/web: next.config rewrite /api/:path* -> API_URL; lib/api.ts typed fetch client (credentials, error mapping to the section 9b error shape); TanStack Query provider; global 401 handler redirecting to /login
 
 ## Phase 0.5 — Design system and app shell (INEMA BAKERY)
-- [ ] D01 Tokens (section 11.2) as CSS variables + Tailwind theme; load Bricolage Grotesque + Figtree via next/font; tabular-nums utility
+- [x] D01 Tokens (section 11.2) as CSS variables + Tailwind theme; load Bricolage Grotesque + Figtree via next/font; tabular-nums utility
 - [ ] D02 src/components/icons.ts semantic icon map (section 11.5) + <Icon name> component
 - [ ] D03 lib/format.ts (RWF money, quantity auto-scaling, Kigali dates) with tests; lib/copy.ts
 - [ ] D04 AppShell: bottom tab bar (Home, Sales, Bake, Stock, More + More sheet) under 768px, sidebar from 768px, PageHeader, StickyActionBar, safe-area insets
@@ -67,3 +67,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | A01 | Added Express app factory, environment validation, security/request middleware, validation/error contract, health endpoint, graceful shutdown, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A02 | Added constant-time PIN auth, signed httpOnly session cookie, logout/me endpoints, auth guard, rate limiting, and supertest coverage; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | A03 | Added typed credentialed API fetch with 401 redirect handling and a shared TanStack Query provider; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | D01 | Added section 11.2 CSS/Tailwind tokens, Bricolage Grotesque and Figtree fonts, and tabular numeric utility; no schema changes.
