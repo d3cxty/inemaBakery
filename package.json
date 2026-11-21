@@ -1,0 +1,16 @@
+{
+  "name": "inema-bakery",
+  "private": true,
+  "packageManager": "pnpm@10.12.4",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @inema/api --filter @inema/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "db:generate": "pnpm --filter @inema/api db:generate",
+    "db:migrate": "pnpm --filter @inema/api db:migrate",
+    "db:seed": "pnpm --filter @inema/api db:seed"
+  }
+}

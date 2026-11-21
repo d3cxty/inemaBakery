@@ -1,0 +1,65 @@
+# STATUS
+Rule: take the FIRST unchecked task. Finish, test, commit, tick, add a handoff line. Any agent/tool may continue.
+All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
+
+## Phase 0 — Bootstrap
+- [ ] T01 Create AGENTS.md and .github/copilot-instructions.md from BUILD_GUIDE section 4
+- [ ] T02 Scaffold the pnpm monorepo per section 3: packages/domain, apps/api (Express+TS, tsx, Vitest, supertest, Drizzle), apps/web (Next.js+TS+Tailwind+shadcn); docker-compose Postgres (dev + test DB); .env.example for each app; root scripts (dev runs api + web together, build, lint, typecheck, test, db:generate, db:migrate, db:seed)
+- [ ] T03 CI-lite: pnpm lint && pnpm typecheck && pnpm test as one `pnpm check` script
+
+## Phase 0.7 — Express API skeleton and web client
+- [ ] A01 apps/api: app factory + server (config.ts env validation, helmet, cors to WEB_ORIGIN, cookie-parser, pino-http + request id, central error handler with the error format in section 9b, validate() middleware, GET /health, graceful shutdown) with supertest tests
+- [ ] A02 Auth: POST /auth/login (constant-time PIN check, signed httpOnly cookie, rate limit), POST /auth/logout, GET /auth/me, requireAuth middleware; supertest tests (wrong PIN, rate limit, protected route returns 401)
+- [ ] A03 apps/web: next.config rewrite /api/:path* -> API_URL; lib/api.ts typed fetch client (credentials, error mapping to the section 9b error shape); TanStack Query provider; global 401 handler redirecting to /login
+
+## Phase 0.5 — Design system and app shell (INEMA BAKERY)
+- [ ] D01 Tokens (section 11.2) as CSS variables + Tailwind theme; load Bricolage Grotesque + Figtree via next/font; tabular-nums utility
+- [ ] D02 src/components/icons.ts semantic icon map (section 11.5) + <Icon name> component
+- [ ] D03 lib/format.ts (RWF money, quantity auto-scaling, Kigali dates) with tests; lib/copy.ts
+- [ ] D04 AppShell: bottom tab bar (Home, Sales, Bake, Stock, More + More sheet) under 768px, sidebar from 768px, PageHeader, StickyActionBar, safe-area insets
+- [ ] D05 Shared components from section 11.6 (BottomSheet, Money, Qty, QtyStepper, UnitPicker, StatusBadge, StatTile, EmptyState, ErrorState, Skeleton, Toast, SegmentedControl, DateNav, SearchField, FilterChips)
+- [ ] D06 /login PIN screen UI wired to POST /api/v1/auth/login (needs A02, A03) + PWA manifest, icons, theme color, viewport-fit=cover (brand: INEMA BAKERY)
+- [ ] D07 Kitchen-sink page /dev/ui showing every shared component at 360px (remove before release)
+
+## Phase 1 — Schema
+- [ ] T04 apps/api/src/db/schema.ts per section 6 + client.ts
+- [ ] T05 Generate + run migration; add append-only protection for stock_movements
+
+## Phase 2 — Domain (TDD)
+- [ ] T06 packages/domain units.ts: tests first (section 7), then implementation
+- [ ] T07 packages/domain costing.ts + Zod schemas/types: tests first (section 8, incl. golden batch totals via pure fixtures), then implementation
+
+## Phase 3 — Seed
+- [ ] T08 apps/api seed.ts idempotent per section 10; test that six batch totals = 66,334.95 and sample revenue/profit match
+
+## Phase 4 — Ingredients
+- [ ] T09 API: services/ingredients.ts + routes ingredients/prices (section 9b: create, detail, price update, bulk, CSV export/import preview) with unit tests and supertest tests
+- [ ] T10 Ingredients UI (apps/web, via lib/api.ts + TanStack Query) with purchase-type selector and live conversion line
+- [ ] T11 Prices screen with inline edit + CSV import/export, calling /prices endpoints
+
+## Phase 5 — Recipes
+- [ ] T12 API: services/recipes.ts + routes products/recipes (incl. /recipes/:id/cost) with unit + supertest tests
+- [ ] T13 Recipes UI (editor, yields, overhead, live cost panel using @inema/domain for instant preview; API stays the source of truth)
+
+## Phase 6 — Stock + Production
+- [ ] T14 API: services/stock.ts + routes stock (restock w/ weighted avg, adjust, wastage, movements) with unit + supertest tests
+- [ ] T15 API: services/production.ts + routes production (preview, logBatch transaction, history/detail); tests: success, 409 INSUFFICIENT_STOCK writes nothing, concurrent batches, missing-price flag
+- [ ] T16 Stock + Production UI
+
+## Phase 7 — Sales
+- [ ] T17 API: services/sales.ts + routes sales (GET day, PUT /sales/day/:date) with tests (price snapshot, revenue check, per-payment-method rows)
+- [ ] T18 Daily sales entry UI
+
+## Phase 8 — Reports
+- [ ] T19 API: services/reports.ts + routes reports/dashboard/settings/export (profit on units SOLD, per-tier cost, unsold value) with unit + supertest tests
+- [ ] T20 Reports + Dashboard UI
+
+## Phase 9 — Hardening + Ship
+- [ ] T21 Auth hardening: Next middleware redirects unauthenticated users to /login, session expiry, cookie flags verified in production, security headers review
+- [ ] T22 Final polish: loading/empty/error states on every screen, offline-tolerant forms, accessibility pass (focus, contrast, reduced motion), Lighthouse mobile >= 90, remove /dev/ui
+- [ ] T23 Dockerfile for apps/api, Vercel (or host) config for apps/web with the /api rewrite, deploy per section 13, env docs in README
+- [ ] T24 Nightly pg_dump backup job + restore doc
+- [ ] T25 README: setup, scripts, how to import cleaned prices
+
+## Handoff log
+(append one line per completed task: date | tool | task | notes)
