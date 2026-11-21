@@ -30,7 +30,7 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 - [x] T07 packages/domain costing.ts + Zod schemas/types: tests first (section 8, incl. golden batch totals via pure fixtures), then implementation
 
 ## Phase 3 — Seed
-- [ ] T08 apps/api seed.ts idempotent per section 10; test that six batch totals = 66,334.95 and sample revenue/profit match
+- [x] T08 apps/api seed.ts idempotent per section 10; test that six batch totals = 66,334.95 and sample revenue/profit match
 
 ## Phase 4 — Ingredients
 - [ ] T09 API: services/ingredients.ts + routes ingredients/prices (section 9b: create, detail, price update, bulk, CSV export/import preview) with unit tests and supertest tests
@@ -79,3 +79,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 2026-11-21 | Copilot SDK in VS Code | T05 | Generated the initial PostgreSQL migration and added a trigger rejecting UPDATE/DELETE on stock_movements; migration not applied because Docker is unavailable in this environment.
 2026-11-21 | Copilot SDK in VS Code | T06 | Added tests-first Decimal.js unit conversion and cost helpers for purchase units, base units, display scaling, and exact decimal arithmetic; no schema changes.
 2026-11-21 | Copilot SDK in VS Code | T07 | Added tests-first Decimal.js costing functions, revenue-weighted tier allocation, profit calculations, weighted average cost, and shared Zod primitives; no schema changes.
+2026-11-21 | Copilot SDK in VS Code | T08 | Added idempotent seed definitions and golden cost/revenue/profit tests; seed execution is DB-dependent and remains unrun because Docker/Postgres is unavailable.
