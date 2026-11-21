@@ -3,9 +3,9 @@ Rule: take the FIRST unchecked task. Finish, test, commit, tick, add a handoff l
 All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
 ## Phase 0 — Bootstrap
-- [ ] T01 Create AGENTS.md and .github/copilot-instructions.md from BUILD_GUIDE section 4
-- [ ] T02 Scaffold the pnpm monorepo per section 3: packages/domain, apps/api (Express+TS, tsx, Vitest, supertest, Drizzle), apps/web (Next.js+TS+Tailwind+shadcn); docker-compose Postgres (dev + test DB); .env.example for each app; root scripts (dev runs api + web together, build, lint, typecheck, test, db:generate, db:migrate, db:seed)
-- [ ] T03 CI-lite: pnpm lint && pnpm typecheck && pnpm test as one `pnpm check` script
+- [x] T01 Create AGENTS.md and .github/copilot-instructions.md from BUILD_GUIDE section 4
+- [x] T02 Scaffold the pnpm monorepo per section 3: packages/domain, apps/api (Express+TS, tsx, Vitest, supertest, Drizzle), apps/web (Next.js+TS+Tailwind+shadcn); docker-compose Postgres (dev + test DB); .env.example for each app; root scripts (dev runs api + web together, build, lint, typecheck, test, db:generate, db:migrate, db:seed)
+- [x] T03 CI-lite: pnpm lint && pnpm typecheck && pnpm test as one `pnpm check` script
 
 ## Phase 0.7 — Express API skeleton and web client
 - [ ] A01 apps/api: app factory + server (config.ts env validation, helmet, cors to WEB_ORIGIN, cookie-parser, pino-http + request id, central error handler with the error format in section 9b, validate() middleware, GET /health, graceful shutdown) with supertest tests
@@ -63,3 +63,4 @@ All UI tasks must follow BUILD_GUIDE section 11 (INEMA BAKERY design spec).
 
 ## Handoff log
 (append one line per completed task: date | tool | task | notes)
+2026-11-21 | Copilot SDK in VS Code | T01-T03 | Created the agent instructions, workspace scaffold, Docker Postgres services, environment examples, and passing pnpm check; no schema changes.
