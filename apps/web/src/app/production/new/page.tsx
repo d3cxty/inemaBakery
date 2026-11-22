@@ -54,7 +54,6 @@ export default function NewProductionPage() {
     try {
       await apiFetch("/production", { method: "POST", body: JSON.stringify({ mode: modeValue, recipeId: Number(recipeId), scale, targetUnits: modeValue === "reverse_calculator" ? Number(targetUnits) : undefined, saveAsTemplate: modeValue === "inline_override" ? saveAsTemplate : false }) });
       setToast(copy.screens.batchSaved);
-      setTimeout(() => setToast(""), 4000);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : copy.form.saveFailed);
     }
@@ -91,7 +90,7 @@ export default function NewProductionPage() {
         </div>
       </div>
       <StickyActionBar><button className="min-h-12 w-full rounded-xl bg-leaf text-surface" onClick={() => void save()}>{copy.form.logBatch}</button></StickyActionBar>
-      {toast ? <Toast message={toast} /> : null}
+      {toast ? <Toast message={toast} onDismiss={() => setToast("")} /> : null}
     </section>
   );
 }

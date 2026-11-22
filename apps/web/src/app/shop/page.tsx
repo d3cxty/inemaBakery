@@ -205,7 +205,7 @@ export default function ShopPage() {
           </>
         )}
       </div>
-      {toast ? <Toast message={toast} /> : null}
+      {toast ? <Toast message={toast} onDismiss={() => setToast("")} /> : null}
     </section>
   );
 }

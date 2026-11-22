@@ -188,7 +188,7 @@ export default function StockDetailPage() {
           <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving} onClick={() => void submit()}>{copy.actions.save}</button>
         </StickyActionBar>
       </BottomSheet>
-      {toast ? <Toast message={toast} /> : null}
+      {toast ? <Toast message={toast} onDismiss={() => setToast("")} /> : null}
     </section>
   );
 }

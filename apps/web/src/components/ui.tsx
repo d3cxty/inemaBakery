@@ -46,11 +46,16 @@ export function StatTile({ label, value, accent = false }: { label: string; valu
 export function EmptyState({ icon = "ingredient", message, action }: { icon?: import("./icons").IconName; message: string; action?: React.ReactNode }) { return <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-mist p-8 text-center"><Icon name={icon} size={40} className="text-ink-muted" /><p>{message}</p>{action}</div>; }
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="rounded-xl border border-berry bg-berry-soft p-4 text-berry"><p>{message}</p>{onRetry ? <button className="mt-3 min-h-12 rounded-xl border border-berry px-4" onClick={onRetry}>Retry</button> : null}</div>; }
 export function Skeleton({ className = "" }: { className?: string }) { return <div className={`animate-pulse rounded-xl bg-mist ${className}`} aria-hidden="true" />; }
-export function Toast({ message }: { message: string }) {
+export function Toast({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
   const [visible, setVisible] = useState(true);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
   useEffect(() => {
     setVisible(true);
-    const timer = setTimeout(() => setVisible(false), 4000);
+    const timer = setTimeout(() => {
+      setVisible(false);
+      dismissRef.current?.();
+    }, 4000);
     return () => clearTimeout(timer);
   }, [message]);
   if (!visible) return null;
