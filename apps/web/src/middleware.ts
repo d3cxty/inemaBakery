@@ -3,21 +3,35 @@ import type { NextRequest } from "next/server";
 
 export type Role = "admin" | "worker" | "alimentation";
 
-function readRole(request: NextRequest): Role | undefined {
-  const cookie = request.cookies.get("session")?.value;
-  if (!cookie) return undefined;
-  try {
-    const value = JSON.parse(decodeURIComponent(cookie)) as { role?: unknown };
-    if (value.role === "admin" || value.role === "worker" || value.role === "alimentation") return value.role;
-  } catch {}
-  return undefined;
+function isRole(value: unknown): value is Role {
+  return value === "admin" || value === "worker" || value === "alimentation";
 }
 
-export function middleware(request: NextRequest) {
+async function readRole(request: NextRequest): Promise<Role | undefined> {
+  const cookie = request.headers.get("cookie");
+  if (!cookie || !cookie.includes("session=")) return undefined;
+
+  const apiUrl = process.env.API_URL ?? "http://localhost:4000";
+  try {
+    const response = await fetch(`${apiUrl}/api/v1/auth/me`, {
+      headers: { cookie },
+      cache: "no-store"
+    });
+    if (!response.ok) return undefined;
+    const body = (await response.json()) as { authenticated?: unknown; user?: { role?: unknown } };
+    const user = body.user;
+    if (body.authenticated !== true || !user || !isRole(user.role)) return undefined;
+    return user.role;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   if (pathname === "/login" || pathname.startsWith("/api") || pathname.startsWith("/dev")) return NextResponse.next();
 
-  const role = readRole(request);
+  const role = await readRole(request);
   if (!role) return NextResponse.redirect(new URL("/login", request.url));
 
   if (pathname.startsWith("/reports") || pathname.startsWith("/prices") || pathname.startsWith("/settings") || pathname.startsWith("/audit") || pathname.startsWith("/users")) {
