@@ -72,6 +72,22 @@ report findings in chat; do not fix code unless explicitly asked:
 - [ ] Supertest coverage includes happy path, 400, 401 and 403 per route.
 - [ ] Each applied default D1–D15 is recorded in `STATUS.md`.
 
+## Database note from the reviewer (2026-11-22)
+
+The live app already uses Aiven via `DATABASE_URL` in `apps/api/.env`. Docker is
+**not** needed to run the app or the migrations.
+
+- Do not start `docker compose` for Postgres and do not add a localhost fallback
+  to any new database test.
+- `TEST_DATABASE_URL` is currently unset. The `localhost:5433` default in
+  `apps/api/tests/schema.test.ts` is stale scaffolding from the old build guide.
+- **Never point tests at the live Aiven database.** Migration tests and seed
+  tests write data. If a separate Aiven test database URL is not provided, keep
+  the DB integration tests written, mark them as blocked in this file, and run
+  the non-DB unit tests instead. Do not modify production data.
+- `docker build -f apps/api/Dockerfile .` in Task 15 is only a container build
+  check for deployment; it is unrelated to the local Postgres service.
+
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
