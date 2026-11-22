@@ -20,7 +20,7 @@ export async function getIngredient(db: Db, id: number) {
   if (!ingredient) throw new IngredientNotFoundError("Ingredient not found");
   return ingredient;
 }
-export async function createIngredient(db: Db, input: { name: string; purchaseUnitType: Parameters<typeof resolvePurchaseUnit>[0]; size?: string; packetBase?: "g" | "ml" | "pc"; purchasePriceRwf?: string; startingStock?: string }) {
+export async function createIngredient(db: Db, input: { name: string; purchaseUnitType: Parameters<typeof resolvePurchaseUnit>[0]; size?: string; packetBase?: "gram" | "piece" | "fraction" | "flat" | "g" | "ml" | "pc"; purchasePriceRwf?: string; startingStock?: string }) {
   const resolved = resolvePurchaseUnit(input.purchaseUnitType, { size: input.size, packetBase: input.packetBase });
   const cost = input.purchasePriceRwf === undefined ? null : unitCost(input.purchasePriceRwf, resolved.baseQtyPerPurchaseUnit);
   const [created] = await db.insert(ingredients).values({

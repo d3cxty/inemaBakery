@@ -6,7 +6,7 @@ export type InputUnit = BaseUnit | "kg" | "g" | "ml" | "l" | "pc";
 
 export function resolvePurchaseUnit(
   type: PurchaseUnitType,
-  opts?: { size?: Decimal.Value; packetBase?: BaseUnit; packetShare?: Decimal.Value }
+  opts?: { size?: Decimal.Value; packetBase?: BaseUnit | "g" | "pc" | "ml"; packetShare?: Decimal.Value }
 ) {
   if (type === "kg") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1000) };
   if (type === "g") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
@@ -15,13 +15,17 @@ export function resolvePurchaseUnit(
 
   if (type === "packet") {
     if (!opts?.packetBase) throw new Error("packetBase is required");
+    const packetBase: BaseUnit = opts.packetBase === "g" ? "gram"
+      : opts.packetBase === "pc" ? "piece"
+      : opts.packetBase === "ml" ? "flat"
+      : opts.packetBase;
     if (opts.packetShare !== undefined) {
       const share = new Decimal(opts.packetShare);
       if (share.lte(0)) throw new Error("packetShare must be greater than zero");
-      return { baseUnit: opts.packetBase, baseQtyPerPurchaseUnit: share };
+      return { baseUnit: packetBase, baseQtyPerPurchaseUnit: share };
     }
     if (!opts.size || new Decimal(opts.size).lte(0)) throw new Error("size must be greater than zero");
-    return { baseUnit: opts.packetBase, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
+    return { baseUnit: packetBase, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
   }
 
   if (!opts?.size || new Decimal(opts.size).lte(0)) throw new Error("size must be greater than zero");
