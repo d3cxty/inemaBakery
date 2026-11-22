@@ -14,7 +14,7 @@ describe("Task 12 login and role-aware shell", () => {
 
   it("never exposes cost or profit navigation to alimentation", () => {
     const navigation = getRoleNavigation("alimentation");
-    const labels = [...navigation.primary, ...navigation.secondary].map((item) => item.label);
+    const labels = [...navigation.primary, ...navigation.sections.flatMap((section) => section.items), ...navigation.more].map((item) => item.label);
 
     expect(labels).not.toContain("Reports");
     expect(labels).not.toContain("Prices");
@@ -23,11 +23,12 @@ describe("Task 12 login and role-aware shell", () => {
 
   it("lets a worker access batch modes but not price tiers", () => {
     const navigation = getRoleNavigation("worker");
-    const labels = [...navigation.primary, ...navigation.secondary].map((item) => item.label);
+    const labels = [...navigation.primary, ...navigation.sections.flatMap((section) => section.items), ...navigation.more].map((item) => item.label);
 
     expect(labels).toContain("Bake");
     expect(labels).toContain("Recipes");
     expect(labels).not.toContain("Prices");
+    expect(labels).not.toContain("All prices");
   });
 
   it("provides aria labels for icon-only navigation controls", () => {

@@ -30,6 +30,10 @@ export const copy = {
     prices: "Prices",
     settings: "Settings",
     requests: "Requests",
+    deliveries: "Deliveries",
+    allPrices: "All prices",
+    signOut: "Sign out",
+    shopStockHeading: "Shop stock",
     transfers: "Transfers",
     audit: "Audit",
     users: "Users"
