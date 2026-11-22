@@ -44,6 +44,15 @@ export const copy = {
     wastage: "Wastage",
     adjustment: "Adjustment"
   },
+  delivery: {
+    manufactured: "Manufactured",
+    pendingDelivery: "Pending delivery",
+    delivered: "Delivered",
+    sendToShop: "Send to shop",
+    unitsToSend: "Units to send",
+    unitsAvailable: "units available",
+    transferSaved: "Transfer saved. No revenue until the shop sells the items."
+  },
   home: {
     recordSales: "Record sales",
     logBatch: "Log a batch",
