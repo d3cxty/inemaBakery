@@ -149,14 +149,14 @@ export default function RequestsPage() {
                   <span className="font-medium">{row.productName ?? copy.requests.unknownProduct} · {row.tierLabel ?? copy.requests.unknownTier}</span>
                   <StatusBadge status={statusTone(row.status)} label={getRequestStatusLabel(row.status)} />
                 </div>
-                <p className="text-sm text-ink-muted">Request {row.id} · {row.quantity} units</p>
+                <p className="text-sm text-ink-muted">{copy.requests.requestLabel} {row.id} · {row.quantity} {copy.production.units}</p>
                 {row.notes ? <p className="text-sm">{row.notes}</p> : null}
                 {row.fulfilledBatchId !== null ? (
                   <div className="rounded-xl bg-flour p-3 text-sm">
                     <p>{copy.requests.delivery}: {getDeliveryLabel(row.deliveryStatus)}</p>
                     {role === "worker" || role === "admin" ? (
                       <Link href={`/production/${row.fulfilledBatchId}`} className="mt-1 inline-flex min-h-12 items-center text-leaf underline">{copy.requests.viewBatch}</Link>
-                    ) : <p className="mt-1">Batch {row.fulfilledBatchId}</p>}
+                    ) : <p className="mt-1">{copy.production.batchLabel} {row.fulfilledBatchId}</p>}
                   </div>
                 ) : null}
                 {role === "worker" || role === "admin" ? (

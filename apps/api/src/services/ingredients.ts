@@ -1,4 +1,4 @@
-import { resolvePurchaseUnit, unitCost, type PurchaseUnitType } from "@inema/domain";
+import { preservesBaseUnit, resolvePurchaseUnit, unitCost, type PurchaseUnitType } from "@inema/domain";
 import { and, eq, ilike, lt, isNull } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
 import { ingredients } from "../db/schema.js";
@@ -55,6 +55,9 @@ export async function updateIngredient(db: Db, id: number, input: UpdateIngredie
     size: input.size,
     packetBase: input.packetBase
   });
+  if (resolved && !preservesBaseUnit(ingredient.baseUnit, resolved.baseUnit)) {
+    throw Object.assign(new Error("That purchase unit would reinterpret stored stock and history. Choose a unit in the same base family."), { code: "CONFLICT", status: 409 });
+  }
   const nextCost = resolved ? unitCost(ingredient.purchasePriceRwf, resolved.baseQtyPerPurchaseUnit) : ingredient.unitCostRwf;
   const values = {
     ...(input.name === undefined ? {} : { name: input.name }),

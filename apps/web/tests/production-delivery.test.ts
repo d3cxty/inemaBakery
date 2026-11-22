@@ -38,6 +38,19 @@ describe("batch delivery UI", () => {
     expect(detail).toContain("void load()");
   });
 
+  it("keeps bakery and request labels in copy instead of hardcoded strings", () => {
+    const list = source("src/app/production/page.tsx");
+    const detail = source("src/app/production/[id]/page.tsx");
+    const requests = source("src/app/requests/page.tsx");
+    expect(list).not.toContain('title="Bake"');
+    expect(list).toContain("copy.production.bake");
+    expect(detail).not.toContain("Mode: ");
+    expect(detail).toContain("copy.production.mode");
+    expect(detail).toContain("remainingUnits(");
+    expect(requests).not.toContain("Request {row.id}");
+    expect(requests).toContain("copy.requests.requestLabel");
+  });
+
   it("keeps transfer confirmation revenue-free", () => {
     expect(copy.screens.transferNoRevenue).toBe("Transfer: no revenue until items are sold.");
     expect(source("src/app/production/[id]/page.tsx")).toContain("copy.screens.transferNoRevenue");

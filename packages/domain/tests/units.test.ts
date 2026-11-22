@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
 import { describe, expect, it } from "vitest";
+import { preservesBaseUnit } from "../src/units.js";
 import { fromBaseForDisplay, resolvePurchaseUnit, toBase, unitCost } from "../src/units.js";
 
 describe("units", () => {
@@ -51,5 +52,17 @@ describe("units", () => {
     expect(() => toBase(1, "kg", "fraction")).toThrow("unit family mismatch");
     expect(() => toBase(1, "kg", "ml" as never)).toThrow("unit family mismatch");
     expect(fromBaseForDisplay(1000, "gram")).toEqual({ value: new Decimal(1), unit: "kg" });
+  });
+});
+
+describe("preservesBaseUnit", () => {
+  it("allows purchase-unit edits inside the same base family", () => {
+    expect(preservesBaseUnit("gram", "gram")).toBe(true);
+    expect(preservesBaseUnit("piece", "piece")).toBe(true);
+  });
+
+  it("blocks edits that would reinterpret stored quantities", () => {
+    expect(preservesBaseUnit("piece", "gram")).toBe(false);
+    expect(preservesBaseUnit("gram", "flat")).toBe(false);
   });
 });

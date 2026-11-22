@@ -53,6 +53,12 @@ async function loginWithDb(db: Db, phone: string, pin: string): Promise<LoginRes
     return { token: JSON.stringify(user), user };
 }
 
+export async function loadPublicUserById(db: Db, id: number): Promise<PublicUser | undefined> {
+  const [row] = await db.select({ id: users.id, phone: users.phone, role: users.role, active: users.active })
+    .from(users).where(eq(users.id, id)).limit(1);
+  return row ? { id: row.id, phone: row.phone, role: row.role, active: row.active } : undefined;
+}
+
 export function dbLogin(db: Db): Login {
   return (phone: string, pin: string) => loginWithDb(db, phone, pin);
 }

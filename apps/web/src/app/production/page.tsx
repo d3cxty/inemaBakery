@@ -33,8 +33,8 @@ export default function ProductionPage() {
   return (
     <section>
       <PageHeader
-        title="Bake"
-        actions={<Link href="/production/new" className="flex min-h-12 items-center gap-2 rounded-xl bg-leaf px-4 text-surface"><Icon name="bake" />Log a batch</Link>}
+        title={copy.production.bake}
+        actions={<Link href="/production/new" className="flex min-h-12 items-center gap-2 rounded-xl bg-leaf px-4 text-surface"><Icon name="bake" />{copy.production.logBatch}</Link>}
       />
       <div className="grid gap-3 p-4 md:p-6">
         {error ? <ErrorState message={error} onRetry={() => { setError(""); window.location.reload(); }} /> :
@@ -42,16 +42,16 @@ export default function ProductionPage() {
             rows.length === 0 ? (
               <EmptyState
                 icon="product"
-                message="No batches logged yet. Log your first batch."
-                action={<Link href="/production/new" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface">Log a batch</Link>}
+                message={copy.production.noBatches}
+                action={<Link href="/production/new" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface">{copy.production.logBatch}</Link>}
               />
             ) : rows.map((row) => (
               <Link key={row.id} href={`/production/${row.id}`} className="grid min-h-20 gap-2 rounded-xl border border-mist bg-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">Batch {row.id}</span>
+                  <span className="font-medium">{copy.production.batchLabel} {row.id}</span>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={row.deliveryStatus === "pending_delivery" ? "pending" : "ok"} label={getDeliveryLabel(row.deliveryStatus)} />
-                    <StatusBadge status={row.costComplete ? "ok" : "incomplete"} label={row.costComplete ? "Complete" : "Incomplete cost"} />
+                    <StatusBadge status={row.costComplete ? "ok" : "incomplete"} label={row.costComplete ? copy.production.complete : copy.production.incompleteCost} />
                   </div>
                 </div>
                 <p className="text-sm text-ink-muted">{row.batchDate}</p>

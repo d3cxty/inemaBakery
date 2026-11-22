@@ -21,7 +21,7 @@ import { transfersRouter } from "./routes/transfers.js";
 import { shopRouter } from "./routes/shop.js";
 import { usersRouter } from "./routes/users.js";
 import { auditRouter } from "./routes/audit.js";
-import { dbLogin, type Login } from "./services/auth.js";
+import { dbLogin, loadPublicUserById, type Login } from "./services/auth.js";
 import type { Request } from "express";
 import { randomUUID } from "node:crypto";
 
@@ -58,6 +58,7 @@ export function createApp(
   app.get("/api/v1/health", (_request, response) => response.json({ ok: true }));
   const database = process.env.DATABASE_URL ? createDb() : undefined;
   app.locals.databaseClient = database?.client;
+  if (database) app.locals.sessionUserLoader = (id: number) => loadPublicUserById(database.db, id);
   const login = auth.login ?? (database ? dbLogin(database.db) : async () => {
     throw Object.assign(new Error("Authentication unavailable"), { code: "UNAUTHENTICATED", status: 401 });
   });

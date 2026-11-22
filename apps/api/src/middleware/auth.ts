@@ -20,14 +20,35 @@ function readSession(request: Parameters<RequestHandler>[0]): PublicUser | undef
   } catch { return undefined; }
 }
 
-export const requireAuth: RequestHandler = (request, response, next) => {
-  const user = readSession(request);
-  if (!user || !user.active) {
+export type SessionUserLoader = (id: number) => Promise<PublicUser | undefined>;
+
+export const requireAuth: RequestHandler = async (request, response, next) => {
+  const sessionUser = readSession(request);
+  if (!sessionUser) {
     response.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
     return;
   }
-  request.user = user;
-  next();
+  const loader = request.app.locals.sessionUserLoader as SessionUserLoader | undefined;
+  if (!loader) {
+    if (!sessionUser.active) {
+      response.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
+      return;
+    }
+    request.user = sessionUser;
+    next();
+    return;
+  }
+  try {
+    const user = await loader(sessionUser.id);
+    if (!user || !user.active) {
+      response.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
+      return;
+    }
+    request.user = user;
+    next();
+  } catch {
+    response.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
+  }
 };
 
 export function requireRole(...roles: Role[]): RequestHandler {

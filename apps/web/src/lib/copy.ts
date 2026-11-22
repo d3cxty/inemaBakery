@@ -40,6 +40,7 @@ export const copy = {
   },
   requests: {
     create: "Create request",
+    requestLabel: "Request",
     start: "Start",
     cancel: "Cancel",
     markFulfilled: "Mark fulfilled",
@@ -106,6 +107,20 @@ export const copy = {
     confirmed: "Confirmed",
     pending: "Pending",
     confirmReceipt: "Confirm receipt"
+  },
+  production: {
+    bake: "Bake",
+    logBatch: "Log a batch",
+    anotherBatch: "Log another batch",
+    noBatches: "No batches logged yet. Log your first batch.",
+    batchLabel: "Batch",
+    complete: "Complete",
+    incompleteCost: "Incomplete cost",
+    mode: "Mode:",
+    ingredientLines: "Ingredient lines",
+    outputs: "Outputs",
+    units: "units",
+    unknownTier: "Tier"
   },
   delivery: {
     manufactured: "Manufactured",

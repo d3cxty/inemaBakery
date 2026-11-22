@@ -45,6 +45,23 @@ describe("ingredient price import", () => {
     expect(updatedValues).not.toHaveProperty("purchasePriceRwf");
   });
 
+  it("refuses a purchase unit that would reinterpret stored stock in another base family", async () => {
+    const row = {
+      id: 2, name: "Eggs", currentStock: "10", baseUnit: "piece", purchaseUnitType: "piece",
+      baseQtyPerPurchaseUnit: "1", purchasePriceRwf: "300", unitCostRwf: "300"
+    };
+    let wrote = false;
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [row] }) }),
+      update: () => ({ set: () => {
+        wrote = true;
+        return { where: () => ({ returning: async () => [row] }) };
+      } })
+    } as never;
+    await expect(updateIngredient(db, 2, { purchaseUnitType: "kg" })).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
+    expect(wrote).toBe(false);
+  });
+
   it("maps a duplicate ingredient name to a conflict", async () => {
     const row = { id: 1, name: "Old", currentStock: "10", unitCostRwf: "2" };
     const db = {

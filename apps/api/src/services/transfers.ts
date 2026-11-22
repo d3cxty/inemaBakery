@@ -1,6 +1,7 @@
+import { remainingUnits } from "@inema/domain";
 import { and, eq, inArray } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
-import { auditLog, productTiers, products, productionBatches, shopStock, shopTransfers } from "../db/schema.js";
+import { auditLog, productTiers, products, productionBatches, productionBatchOutputs, shopStock, shopTransfers } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 type TransferRow = typeof shopTransfers.$inferSelect;
@@ -53,6 +54,16 @@ export async function getShopTransfer(db: Db, transferId: number) {
 
 export async function createShopTransfer(db: Db, input: CreateShopTransferInput) {
   return db.transaction(async (tx) => {
+    const [output] = await tx.select({ units: productionBatchOutputs.units }).from(productionBatchOutputs)
+      .where(and(eq(productionBatchOutputs.batchId, input.batchId), eq(productionBatchOutputs.tierId, input.tierId)))
+      .for("update").limit(1);
+    if (!output) throw Object.assign(new Error("This batch has no output for that tier"), { code: "NOT_FOUND", status: 404 });
+
+    const sentRows = await tx.select({ unitsSent: shopTransfers.unitsSent }).from(shopTransfers)
+      .where(and(eq(shopTransfers.batchId, input.batchId), eq(shopTransfers.tierId, input.tierId)));
+    const remaining = remainingUnits(output.units, sentRows);
+    if (input.unitsSent > remaining) throw Object.assign(new Error(`Only ${remaining} units remain for this batch output`), { code: "CONFLICT", status: 409 });
+
     if (input.productionRequestId) {
       const [existing] = await tx.select({ id: shopTransfers.id }).from(shopTransfers).where(eq(shopTransfers.productionRequestId, input.productionRequestId));
       if (existing) throw Object.assign(new Error("One production request can only have one shop transfer"), { code: "CONFLICT", status: 409 });

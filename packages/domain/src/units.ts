@@ -35,6 +35,10 @@ export function resolvePurchaseUnit(
   throw new Error("unsupported purchase unit");
 }
 
+export function preservesBaseUnit(current: BaseUnit, next: BaseUnit): boolean {
+  return current === next;
+}
+
 export function unitCost(price: Decimal.Value | null, baseQtyPerPurchaseUnit: Decimal.Value) {
   const qty = new Decimal(baseQtyPerPurchaseUnit);
   if (qty.lte(0)) throw new Error("base quantity must be greater than zero");

@@ -24,6 +24,9 @@ const renameSchema = z.object({
     })
     .refine((body) => body.purchaseUnitType !== "packet" || body.packetBase !== undefined, {
       message: "A packet needs its contents unit", path: ["packetBase"]
+    })
+    .refine((body) => (body.size === undefined && body.packetBase === undefined) || body.purchaseUnitType !== undefined, {
+      message: "Purchase unit is required with conversion fields", path: ["purchaseUnitType"]
     }),
   params: z.object({ id: z.coerce.number().int().positive() }),
   query: z.object({})

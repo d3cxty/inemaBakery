@@ -56,6 +56,12 @@ function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "23505";
 }
 
+async function lockActiveAdmins(tx: Pick<Db, "select">): Promise<void> {
+  await tx.select({ id: users.id }).from(users)
+    .where(and(eq(users.role, "admin"), eq(users.active, true)))
+    .for("update");
+}
+
 async function countActiveAdmins(db: Pick<Db, "select">): Promise<number> {
   const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
     .where(and(eq(users.role, "admin"), eq(users.active, true)));
@@ -96,6 +102,7 @@ export async function updateUser(db: Db, id: number, input: UpdateUserInput, act
     return await db.transaction(async (tx) => {
       const [target] = await tx.select().from(users).where(eq(users.id, id));
       if (!target) failure("User not found", "NOT_FOUND");
+      await lockActiveAdmins(tx);
       const nextPhone = input.phone === undefined ? undefined : normalizePhone(input.phone);
       const guard = userMutationError({
         target: { id: target.id, role: target.role, active: target.active },
@@ -129,6 +136,7 @@ export async function deleteUser(db: Db, id: number, actorUserId: number): Promi
     await db.transaction(async (tx) => {
       const [target] = await tx.select().from(users).where(eq(users.id, id));
       if (!target) failure("User not found", "NOT_FOUND");
+      await lockActiveAdmins(tx);
       const guard = userMutationError({
         target: { id: target.id, role: target.role, active: target.active },
         actorId: actorUserId,

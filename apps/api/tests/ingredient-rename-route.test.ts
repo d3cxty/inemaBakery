@@ -49,6 +49,8 @@ describe("PATCH /api/v1/ingredients/:id", () => {
     expect((await agent.patch("/api/v1/ingredients/1").send({ name: "" })).status).toBe(400);
     expect((await agent.patch("/api/v1/ingredients/1").send({ purchaseUnitType: "kg", size: "0" })).status).toBe(400);
     expect((await agent.patch("/api/v1/ingredients/1").send({ purchaseUnitType: "packet", size: "500" })).status).toBe(400);
+    expect((await agent.patch("/api/v1/ingredients/1").send({ size: "500" })).status).toBe(400);
+    expect((await agent.patch("/api/v1/ingredients/1").send({ packetBase: "g" })).status).toBe(400);
   });
 
   it("requires a session", async () => {
