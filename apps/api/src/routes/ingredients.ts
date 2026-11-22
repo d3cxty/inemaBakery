@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireRole, stripCostFields } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { bulkUpdatePrices, createIngredient, getIngredient, importPrices, listIngredients, updateIngredientPrice } from "../services/ingredients.js";
 import type { createDb } from "../db/client.js";
@@ -18,19 +18,19 @@ const importSchema = z.object({ body: z.object({ csv: z.string().min(1) }), para
 export function ingredientsRouter(db: ReturnType<typeof createDb>["db"]) {
   const router = Router();
   router.use(requireAuth);
-  router.get("/", validate(listSchema), async (request, response, next) => {
-    try { response.json(await listIngredients(db, typeof request.query.search === "string" ? request.query.search : undefined, request.query.filter === "low" || request.query.filter === "missing-price" ? request.query.filter : undefined)); } catch (error) { next(error); }
+  router.get("/", requireRole("admin", "worker", "alimentation"), validate(listSchema), async (request, response, next) => {
+    try { const payload = await listIngredients(db, typeof request.query.search === "string" ? request.query.search : undefined, request.query.filter === "low" || request.query.filter === "missing-price" ? request.query.filter : undefined); response.json(stripCostFields(payload, request.user?.role ?? "worker") as unknown); } catch (error) { next(error); }
   });
-  router.post("/", validate(createSchema), async (request, response, next) => {
+  router.post("/", requireRole("admin"), validate(createSchema), async (request, response, next) => {
     try { response.status(201).json(await createIngredient(db, request.body)); } catch (error) { next(error); }
   });
-  router.get("/:id", validate(detailSchema), async (request, response, next) => {
-    try { response.json(await getIngredient(db, Number(request.params.id))); } catch (error) { next(error); }
+  router.get("/:id", requireRole("admin", "worker", "alimentation"), validate(detailSchema), async (request, response, next) => {
+    try { const payload = await getIngredient(db, Number(request.params.id)); response.json(stripCostFields(payload, request.user?.role ?? "worker") as unknown); } catch (error) { next(error); }
   });
-  router.patch("/:id/price", validate(priceSchema), async (request, response, next) => {
+  router.patch("/:id/price", requireRole("admin"), validate(priceSchema), async (request, response, next) => {
     try { response.json(await updateIngredientPrice(db, Number(request.params.id), request.body.purchasePriceRwf)); } catch (error) { next(error); }
   });
-  router.post("/prices/bulk", validate(bulkSchema), async (request, response, next) => {
+  router.post("/prices/bulk", requireRole("admin"), validate(bulkSchema), async (request, response, next) => {
     try { response.json(await bulkUpdatePrices(db, request.body.rows)); } catch (error) { next(error); }
   });
   router.get("/prices/export.csv", async (_request, response, next) => {
@@ -40,7 +40,7 @@ export function ingredientsRouter(db: ReturnType<typeof createDb>["db"]) {
       response.type("text/csv").attachment("prices.csv").send(csv);
     } catch (error) { next(error); }
   });
-  router.post("/prices/import", validate(importSchema), async (request, response, next) => {
+  router.post("/prices/import", requireRole("admin"), validate(importSchema), async (request, response, next) => {
     try { response.json(await importPrices(db, request.body.csv, request.query.preview !== "false")); } catch (error) { next(error); }
   });
   return router;

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { createDb } from "../db/client.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { getSettings, summary, tiers, updateSettings, usage } from "../services/reports.js";
 import { ingredients, sales } from "../db/schema.js";
@@ -13,7 +13,7 @@ const csv = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`
 
 export function reportsRouter(db: ReturnType<typeof createDb>["db"]) {
   const router = Router();
-  router.use(requireAuth);
+  router.use(requireAuth, requireRole("admin"));
   router.get("/summary", validate(range), async (request, response, next) => { try { response.json(await summary(db, String(request.query.from), String(request.query.to))); } catch (error) { next(error); } });
   router.get("/tiers", validate(range), async (request, response, next) => { try { response.json(await tiers(db, String(request.query.from), String(request.query.to))); } catch (error) { next(error); } });
   router.get("/dashboard/today", async (_request, response, next) => { try { const today = new Date().toISOString().slice(0, 10); const [report, lowStock] = await Promise.all([summary(db, today, today), db.select({ id: ingredients.id, name: ingredients.name, currentStock: ingredients.currentStock, lowStockThreshold: ingredients.lowStockThreshold }).from(ingredients).where(sql`${ingredients.lowStockThreshold} is not null and ${ingredients.currentStock} <= ${ingredients.lowStockThreshold}`)]); response.json({ ...report, lowStock, priceMissing: (await db.select({ count: sql<number>`count(*)` }).from(ingredients).where(sql`${ingredients.unitCostRwf} is null`))[0]?.count ?? 0 }); } catch (error) { next(error); } });
