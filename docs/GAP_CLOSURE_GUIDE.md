@@ -105,12 +105,12 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
   - `toBase(qty: Decimal.Value, from: InputUnit, ingredientBase: BaseUnit): Decimal`
   - `fromBaseForDisplay(qtyBase: Decimal.Value, base: BaseUnit): { value: Decimal; unit: string }`
 
-- [ ] **Step 1: Write failing tests in `packages/domain/tests/units.test.ts`**
+- [x] **Step 1: Write failing tests in `packages/domain/tests/units.test.ts`**
   Assert: `resolvePurchaseUnit("kg").baseQtyPerPurchaseUnit === 1000` with `baseUnit "gram"`; `resolvePurchaseUnit("packet", { size: 500, packetBase: "gram" }) === 500 gram`; `resolvePurchaseUnit("packet", { packetShare: "0.10", packetBase: "fraction" }) === 0.1 fraction`; `resolvePurchaseUnit("piece") === 1 piece`; `toBase("1.5","kg","gram") === 1500`; `toBase("2","pc","piece") === 2`; `toBase("1","kg","ml")` throws "unit family mismatch"; `unitCost(null,1000) === null`.
-- [ ] **Step 2: Run `pnpm --filter @inema/domain test` and confirm the new tests fail.**
-- [ ] **Step 3: Implement the signatures above in `units.ts`.** Keep all math in `Decimal`. Map `g/kg` to the `gram` family, `ml/l` to none of the new stored bases (throw), `pc` to `piece`, `fraction` and `flat` to themselves.
-- [ ] **Step 4: Run `pnpm --filter @inema/domain test`; all tests pass.**
-- [ ] **Step 5: Commit** `test(domain): gram piece fraction flat unit conversions`.
+- [x] **Step 2: Run `pnpm --filter @inema/domain test` and confirm the new tests fail.**
+- [x] **Step 3: Implement the signatures above in `units.ts`.** Keep all math in `Decimal`. Map `g/kg` to the `gram` family, `ml/l` to none of the new stored bases (throw), `pc` to `piece`, `fraction` and `flat` to themselves.
+- [x] **Step 4: Run `pnpm --filter @inema/domain test`; all tests pass.**
+- [x] **Step 5: Commit** `test(domain): gram piece fraction flat unit conversions`.
 
 ### Task 2: Schema migration for the new plan
 
