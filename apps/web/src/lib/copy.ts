@@ -38,6 +38,12 @@ export const copy = {
     audit: "Audit",
     users: "Users"
   },
+  movementTypes: {
+    restock: "Restock",
+    production_use: "Production use",
+    wastage: "Wastage",
+    adjustment: "Adjustment"
+  },
   home: {
     recordSales: "Record sales",
     logBatch: "Log a batch",
@@ -110,7 +116,8 @@ export const copy = {
     noTiers: "No product tiers yet. Ask the owner to add one first.",
     cash: "Cash",
     momo: "MoMo",
-    credit: "Credit"
+    credit: "Credit",
+    countInvalid: "Enter a valid amount, or leave the field empty for zero."
   },
   form: {
     chooseRecipe: "Choose a recipe",

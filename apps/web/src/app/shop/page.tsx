@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageHeader, StickyActionBar, type PublicRole } from "../../components/app-shell";
 import { DateNav, EmptyState, ErrorState, QtyStepper, SegmentedControl, Skeleton, Toast } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { formatMoney } from "../../lib/format";
-import { buildEndOfDayPayload, calculateSalesTotal, canRecordSales, getShopSections } from "../../lib/shop-workspace";
+import { buildEndOfDayPayload, calculateSalesTotal, canRecordSales, getShopSections, isValidCount } from "../../lib/shop-workspace";
 
 type Tier = { id: number; label: string; priceRwf: string | null };
 type SavedSale = { tierId: number; unitsSold: number; paymentMethod: string };
@@ -37,31 +37,30 @@ export default function ShopPage() {
 
   const sells = role !== null && canRecordSales(role);
 
-  useEffect(() => {
-    void apiFetch<{ user: { role: PublicRole } }>("/auth/me")
-      .then((auth) => setRole(auth.user.role))
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  }, []);
+  const refreshReconciliation = useCallback(async () => {
+    setReconciliation(await apiFetch<Reconciliation>(`/shop/reconcile/${date}`));
+  }, [date]);
 
-  useEffect(() => {
-    if (!sells) return;
-    void apiFetch<Tier[]>("/products/tiers")
-      .then(setTiers)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  }, [sells]);
-
-  useEffect(() => {
-    if (!sells) return;
-    void Promise.all([
-      apiFetch<SavedSale[]>(`/shop/sales?date=${date}`),
-      apiFetch<Reconciliation>(`/shop/reconcile/${date}`)
-    ]).then(([saved, current]) => {
+  const load = useCallback(async () => {
+    const auth = await apiFetch<{ user: { role: PublicRole } }>("/auth/me");
+    setRole(auth.user.role);
+    if (canRecordSales(auth.user.role)) {
+      const [loadedTiers, saved] = await Promise.all([
+        apiFetch<Tier[]>("/products/tiers"),
+        apiFetch<SavedSale[]>(`/shop/sales?date=${date}`)
+      ]);
+      setTiers(loadedTiers);
       const nextCounts: Record<number, number> = {};
       for (const row of saved) nextCounts[row.tierId] = row.unitsSold;
       setCounts(nextCounts);
-      setReconciliation(current);
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  }, [date, sells]);
+      await refreshReconciliation();
+    }
+    setError("");
+  }, [date, refreshReconciliation]);
+
+  useEffect(() => {
+    void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
+  }, [load]);
 
   const changeDate = (next: string) => {
     setDate(next);
@@ -93,6 +92,7 @@ export default function ShopPage() {
           }))
         })
       });
+      await refreshReconciliation();
       setToast(copy.screens.salesSaved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.unsavedSales);
@@ -104,13 +104,13 @@ export default function ShopPage() {
   const saveEndOfDay = async () => {
     setSaving(true);
     try {
-      if (!/^\d+(\.\d{1,2})?$/.test(countedCash) || !/^\d+(\.\d{1,2})?$/.test(countedMomo)) throw new Error(copy.form.priceInvalid);
+      if (!isValidCount(countedCash) || !isValidCount(countedMomo)) throw new Error(copy.screens.countInvalid);
       const payload = buildEndOfDayPayload(date, countedCash, countedMomo, (tiers ?? []).map((tier) => ({
         tierId: tier.id,
         ...(endCounts[tier.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 })
       })), reason);
       await apiFetch("/shop/end-of-day", { method: "POST", body: JSON.stringify(payload) });
-      setReconciliation(await apiFetch<Reconciliation>(`/shop/reconcile/${date}`));
+      await refreshReconciliation();
       setToast(copy.screens.endOfDaySaved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.retryLoad);
@@ -126,7 +126,7 @@ export default function ShopPage() {
     <section>
       <PageHeader title={copy.navigation.shop} />
       <div className="grid gap-4 p-4 md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => { void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad)); }} /> : null}
         {role === null ? <Skeleton className="h-20" /> : (
           <nav className="flex flex-wrap gap-2" aria-label={copy.navigation.shop}>
             {sections.map((section) => <Link key={section.href} href={section.href} className="flex min-h-12 items-center rounded-xl border border-mist bg-surface px-4 text-sm text-ink">{section.label}</Link>)}

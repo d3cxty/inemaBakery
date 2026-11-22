@@ -19,6 +19,10 @@ export function calculateSalesTotal(tiers: Array<{ id: number; priceRwf: string 
   ).toString();
 }
 
+export function isValidCount(value: string): boolean {
+  return value === "" || /^\d+(\.\d{1,2})?$/.test(value);
+}
+
 export function canRecordSales(role: PublicRole): boolean {
   return role === "admin" || role === "alimentation";
 }

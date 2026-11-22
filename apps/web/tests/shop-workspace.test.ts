@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEndOfDayPayload, calculateSalesTotal, canRecordSales, getShopSections } from "../src/lib/shop-workspace";
+import { buildEndOfDayPayload, calculateSalesTotal, canRecordSales, getShopSections, isValidCount } from "../src/lib/shop-workspace";
 
 describe("shop workspace", () => {
   it("hides sales from workers but keeps requests and transfers", () => {
@@ -22,6 +22,14 @@ describe("shop workspace", () => {
     const tiers = [{ id: 1, priceRwf: "1500" }, { id: 2, priceRwf: null }];
     expect(calculateSalesTotal(tiers, { 1: 2, 2: 9 })).toBe("3000");
     expect(calculateSalesTotal(tiers, {})).toBe("0");
+  });
+
+  it("accepts empty counted amounts as zero but rejects malformed amounts", () => {
+    expect(isValidCount("")).toBe(true);
+    expect(isValidCount("12500")).toBe(true);
+    expect(isValidCount("12.5")).toBe(true);
+    expect(isValidCount("12.345")).toBe(false);
+    expect(isValidCount("abc")).toBe(false);
   });
 
   it("keeps a reason when one is given and never adds sale revenue", () => {

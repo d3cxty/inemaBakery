@@ -46,7 +46,16 @@ export function StatTile({ label, value, accent = false }: { label: string; valu
 export function EmptyState({ icon = "ingredient", message, action }: { icon?: import("./icons").IconName; message: string; action?: React.ReactNode }) { return <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-mist p-8 text-center"><Icon name={icon} size={40} className="text-ink-muted" /><p>{message}</p>{action}</div>; }
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="rounded-xl border border-berry bg-berry-soft p-4 text-berry"><p>{message}</p>{onRetry ? <button className="mt-3 min-h-12 rounded-xl border border-berry px-4" onClick={onRetry}>Retry</button> : null}</div>; }
 export function Skeleton({ className = "" }: { className?: string }) { return <div className={`animate-pulse rounded-xl bg-mist ${className}`} aria-hidden="true" />; }
-export function Toast({ message }: { message: string }) { return <div role="status" className="fixed bottom-20 left-4 right-4 z-40 rounded-xl bg-ink p-4 text-surface md:bottom-4 md:left-auto">{message}</div>; }
+export function Toast({ message }: { message: string }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    setVisible(true);
+    const timer = setTimeout(() => setVisible(false), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+  if (!visible) return null;
+  return <div role="status" className="fixed bottom-20 left-4 right-4 z-40 rounded-xl bg-ink p-4 text-surface md:bottom-4 md:left-auto">{message}</div>;
+}
 export function SegmentedControl({ options, value, onChange }: { options: string[]; value: string; onChange: (value: string) => void }) { return <div className="flex gap-1 rounded-xl bg-leaf-soft p-1">{options.map((option) => <button key={option} className={`min-h-12 flex-1 rounded-lg px-3 ${option === value ? "bg-surface text-leaf" : "text-ink-muted"}`} onClick={() => onChange(option)}>{option}</button>)}</div>; }
 export function DateNav({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const shift = (days: number) => { const date = new Date(`${value}T12:00:00`); date.setDate(date.getDate() + days); onChange(date.toISOString().slice(0, 10)); };

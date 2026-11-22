@@ -9,7 +9,7 @@ import { BottomSheet, EmptyState, ErrorState, InputRow, Skeleton, StatusBadge, T
 import { apiFetch } from "../../../lib/api";
 import { copy } from "../../../lib/copy";
 import { formatKigaliDate, formatMoney, formatQuantity, formatUnitCost } from "../../../lib/format";
-import { getStockActions, type StockAction } from "../../../lib/stock-actions";
+import { getMovementLabel, getRestockPrice, getStockActions, type StockAction } from "../../../lib/stock-actions";
 
 type BaseUnit = "gram" | "piece" | "fraction" | "flat";
 type PurchaseUnit = "kg" | "g" | "sack" | "packet" | "litre" | "ml" | "piece" | "tray";
@@ -97,7 +97,7 @@ export default function StockDetailPage() {
       } else {
         if (!new Decimal(qty).gt(0)) throw new Error(copy.form.quantityInvalid);
         const path = action === "restock" ? "/stock/restock" : action === "adjust" ? "/stock/adjust" : "/stock/wastage";
-        const price = row.purchasePriceRwf ?? unitPrice;
+        const price = getRestockPrice(unitPrice, row.purchasePriceRwf);
         if (action === "restock" && (!price || !/^\d+(\.\d+)?$/.test(price))) throw new Error(copy.form.priceRequired);
         await apiFetch(path, {
           method: "POST",
@@ -151,7 +151,7 @@ export default function StockDetailPage() {
               {movements.map((movement) => (
                 <div key={movement.id} className="rounded-xl border border-mist bg-surface p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{movement.movementType}</span>
+                    <span className="font-medium">{getMovementLabel(movement.movementType)}</span>
                     <span className="text-ink-muted">{formatKigaliDate(movement.createdAt)}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2 font-tabular">
@@ -168,7 +168,7 @@ export default function StockDetailPage() {
       <BottomSheet open={sheet.open} title={action === null ? "" : actionTitles[action]} onClose={sheet.onClose}>
         <div className="grid gap-3">
           {action === "rename" ? <InputRow label={copy.form.nameLabel}><input className="min-h-12 rounded-xl border border-mist px-3" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></InputRow> : null}
-          {action === "price" ? <InputRow label={copy.form.purchasePriceLabel} helper={copy.priceMissing}><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} /></InputRow> : null}
+          {action === "price" ? <InputRow label={copy.form.purchasePriceLabel} helper={row?.purchasePriceRwf === null || row?.purchasePriceRwf === undefined ? copy.priceMissing : undefined}><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} /></InputRow> : null}
           {action === "restock" ? <>
             <InputRow label={copy.form.quantityLabel} helper={`1 ${row?.purchaseUnitType ?? ""} = ${formatQuantity(row?.baseQtyPerPurchaseUnit ?? "0", row?.baseUnit ?? "gram")}`}>
               <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} />
