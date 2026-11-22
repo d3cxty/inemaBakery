@@ -13,7 +13,7 @@ const priceSchema = z.object({ body: z.object({ purchasePriceRwf: z.string().reg
 const listSchema = z.object({ body: z.object({}), params: z.object({}), query: z.object({ search: z.string().optional(), filter: z.enum(["low", "missing-price"]).optional() }) });
 const detailSchema = z.object({ body: z.object({}), params: z.object({ id: z.coerce.number().int().positive() }), query: z.object({}) });
 const bulkSchema = z.object({ body: z.object({ rows: z.array(z.object({ ingredientId: z.number().int().positive(), purchasePriceRwf: z.string().regex(/^\d+(\.\d+)?$/) })).min(1) }), params: z.object({}), query: z.object({}) });
-const importSchema = z.object({ body: z.object({ csv: z.string().min(1) }), params: z.object({}), query: z.object({ preview: z.enum(["true", "false"]).default("true") }) });
+const importSchema = z.object({ body: z.object({ csv: z.string().min(1).max(1_048_576) }), params: z.object({}), query: z.object({ preview: z.enum(["true", "false"]).default("true") }) });
 
 export function ingredientsRouter(db: ReturnType<typeof createDb>["db"]) {
   const router = Router();

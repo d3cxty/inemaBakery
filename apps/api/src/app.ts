@@ -20,6 +20,8 @@ import { requestsRouter } from "./routes/requests.js";
 import { transfersRouter } from "./routes/transfers.js";
 import { shopRouter } from "./routes/shop.js";
 import { dbLogin, type Login } from "./services/auth.js";
+import type { Request } from "express";
+import { randomUUID } from "node:crypto";
 
 export type AppAuthOptions = {
   sessionSecret: string;
@@ -39,14 +41,21 @@ export function createApp(
   app.set("trust proxy", 1);
   app.use(helmet());
   app.use(cors({ origin: webOrigin, credentials: true }));
-  app.use(express.json({ limit: "100kb" }));
+  app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser(auth.sessionSecret));
   app.use(requestId);
-  app.use(pinoHttp());
+  app.use(pinoHttp({
+    genReqId: (request) => {
+      const existing = request.headers["x-request-id"];
+      return typeof existing === "string" ? existing : (request as Request & { id?: string }).id ?? randomUUID();
+    },
+    customProps: (request) => ({ requestId: (request as Request & { id?: string }).id })
+  }));
 
   app.get("/health", (_request, response) => response.json({ ok: true }));
   app.get("/api/v1/health", (_request, response) => response.json({ ok: true }));
   const database = process.env.DATABASE_URL ? createDb() : undefined;
+  app.locals.databaseClient = database?.client;
   const login = auth.login ?? (database ? dbLogin(database.db) : async () => {
     throw Object.assign(new Error("Authentication unavailable"), { code: "UNAUTHENTICATED", status: 401 });
   });

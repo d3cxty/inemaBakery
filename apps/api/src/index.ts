@@ -3,19 +3,33 @@ import { createApp } from "./app.js";
 import { getConfig } from "./config.js";
 
 const config = getConfig();
-const server = createServer(createApp(config.WEB_ORIGIN));
+const app = createApp(config.WEB_ORIGIN);
+const server = createServer(app);
 server.listen(config.PORT, () => {
   console.log(`API listening on ${config.PORT}`);
 });
 
-function shutdown() {
-  server.close((error) => {
+let shuttingDown = false;
+async function shutdown(signal: "SIGTERM" | "SIGINT") {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  server.close(async (error) => {
     if (error) {
-      console.error("Failed to shut down API", error);
+      console.error(`Failed to shut down API on ${signal}`, error);
       process.exitCode = 1;
     }
+
+    try {
+      await app.locals.databaseClient?.end({ timeout: 5 });
+    } catch (closeError) {
+      console.error("Failed to close database pool", closeError);
+      process.exitCode = 1;
+    }
+
+    if (!process.exitCode) process.exit(0);
   });
 }
 
-process.once("SIGTERM", shutdown);
-process.once("SIGINT", shutdown);
+process.once("SIGTERM", () => void shutdown("SIGTERM"));
+process.once("SIGINT", () => void shutdown("SIGINT"));
