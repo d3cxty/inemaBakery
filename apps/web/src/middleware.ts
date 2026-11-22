@@ -34,7 +34,7 @@ export async function middleware(request: NextRequest) {
   const role = await readRole(request);
   if (!role) return NextResponse.redirect(new URL("/login", request.url));
 
-  if (pathname.startsWith("/reports") || pathname.startsWith("/prices") || pathname.startsWith("/settings") || pathname.startsWith("/audit") || pathname.startsWith("/users")) {
+  if (pathname.startsWith("/reports") || pathname.startsWith("/stock/prices") || pathname.startsWith("/settings") || pathname.startsWith("/audit") || pathname.startsWith("/users")) {
     if (role !== "admin") return NextResponse.redirect(new URL("/", request.url));
   }
   if (pathname.startsWith("/recipes") && role === "alimentation") return NextResponse.redirect(new URL("/", request.url));
