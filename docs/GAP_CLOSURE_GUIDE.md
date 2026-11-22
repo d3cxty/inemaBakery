@@ -50,7 +50,7 @@ These are the inputs the spec does not spell out but that will break real use if
 
 ## Blocked questions
 
-A task marked **BLOCKED ON Qn** references `docs/ORIGINAL_PLAN.md` section 7. Do not start it; stop and ask the owner. Tasks without a blocker are safe to start now.
+A task marked **BLOCKED ON Qn** references `docs/ORIGINAL_PLAN.md` section 7. The owner has delegated those decisions: apply the matching **Dn default** from "Approved defaults for autonomous execution" in that section, record the applied default in `STATUS.md`, and keep going. Do not stop for a covered question. Stop only for a case not covered by D1–D15.
 
 ---
 

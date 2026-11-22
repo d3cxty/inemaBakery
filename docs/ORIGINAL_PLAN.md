@@ -337,6 +337,56 @@ Until answered, implement the unambiguous parts first. A task whose answer
 changes its schema or math is marked **BLOCKED ON** that question in the task
 guide; stop and report instead of guessing.
 
+### Approved defaults for autonomous execution (2026-11-22)
+
+The owner asked for autonomous execution and delegated these decisions so work
+does not stall. These are **approved defaults**, not claims about what the
+original chat said. Record each applied default in `STATUS.md` so the owner can
+confirm or change it later. Do not reopen these questions mid-build.
+
+- **D1 (Q2):** `Tocco` and `Beef Masala` store `fraction`; one share is `0.10`
+  fraction and costs `200 RWF`. `flat` is used only for recipe/batch overhead,
+  never for a seeded stock ingredient.
+- **D2 (Q3):** Default restock valuation is **weighted average**. An admin may
+  choose latest purchase price or manual override per restock. Movement costs
+  stay frozen.
+- **D3 (Q4):** `worker` may see recipe and batch line costs but never margin or
+  profit reports. `alimentation` receives no cost fields at all.
+- **D4 (Q5):** Stored numeric quantities do not change; only the unit labels and
+  enums migrate to the new names. Price tiers are append-only version rows with
+  an effective date and an `active` current row; never delete a tier version.
+- **D5 (Q6):** Every batch stores its own ingredient-line and overhead snapshots.
+  A one-off override never mutates a recipe; an explicit "save as template"
+  creates a new recipe version.
+- **D6 (Q7):** First admin is seeded from `SEED_ADMIN_PHONE` / `SEED_ADMIN_PIN`
+  and the PIN is hashed at seed time. Canonical stored phone is the local
+  `078...` form (10 digits); `+25078...` normalizes to it. Admin creates later
+  users and resets PINs. Rate limit is enabled.
+- **D7 (Q8):** One request is fulfilled by one batch. The worker creates the
+  `shop_transfer` when the batch is saved. Shop stock becomes visible only
+  after shop confirmation.
+- **D8 (Q9):** `base_recipe_units` is the sum of all base-tier yields for
+  multi-tier recipes; target mix follows the base ratio. Custom mix is deferred.
+- **D9 (Q10):** `unsold`, `leftover` and `wastage` are separate end-of-day
+  counts. Leftover carries into the next day. Shop wastage is a separate shop
+  record, not an ingredient `stock_movements` row.
+- **D10 (Q11):** Reconciliation stores counted cash, counted MoMo, expected,
+  variance, recording user, reason and sign-off. A discrepancy is informational;
+  it never creates an accounting adjustment automatically.
+- **D11 (Q12):** Append-only audit log for login success/failure, price/cost
+  changes, stock mutations, batch creation, request status changes, transfer
+  confirmation, sales saves and user changes. Mutating tables record the actor.
+- **D12 (Q1/Q13):** `Sambusa`, `Mandazi` and `Bread` are old names for
+  `Isambusa`, `Umundazi` and `Pain Coupé`; no extra products. Section 3 tiers
+  are authoritative, with `Standard` as the lower label and `Large` as the
+  higher label where two tiers exist.
+- **D13 (Q14):** Keep both Umundazi `Isukari` lines (`20 g` and `800 g`) exactly
+  as written; they are separate lines.
+- **D14 (Q15):** `Umuriro`/`Gas` overhead stays flat per batch in the reverse
+  calculator; only ingredient quantities scale.
+- **D15 (Q16):** Seed master data only. The 18/11/2026 batches and option-A sales
+  live in tests as fixtures, never in the normal seed.
+
 ---
 
 ## 8. Definition of done (no shortcuts)
