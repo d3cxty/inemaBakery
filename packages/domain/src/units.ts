@@ -11,7 +11,8 @@ export function resolvePurchaseUnit(
   if (type === "kg") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1000) };
   if (type === "g") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
   if (type === "piece") return { baseUnit: "piece" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
-  if (type === "litre" || type === "ml") throw new Error("ml and l have no supported stored base unit");
+  if (type === "litre") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1000) };
+  if (type === "ml") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
 
   if (type === "packet") {
     if (!opts?.packetBase) throw new Error("packetBase is required");

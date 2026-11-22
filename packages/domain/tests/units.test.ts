@@ -25,6 +25,17 @@ describe("units", () => {
     expect(resolvePurchaseUnit("tray", { size: 30 }).baseUnit).toBe("piece");
     expect(() => resolvePurchaseUnit("packet")).toThrow();
   });
+  it("treats litre and ml as gram-equivalent purchase units", () => {
+    expect(resolvePurchaseUnit("litre")).toEqual({
+      baseUnit: "gram",
+      baseQtyPerPurchaseUnit: new Decimal(1000)
+    });
+    expect(resolvePurchaseUnit("ml")).toEqual({
+      baseUnit: "gram",
+      baseQtyPerPurchaseUnit: new Decimal(1)
+    });
+  });
+
   it("calculates precise costs and conversions", () => {
     expect(unitCost(2000, 1000)?.toString()).toBe("2");
     expect(unitCost(350, 500)?.toString()).toBe("0.7");
