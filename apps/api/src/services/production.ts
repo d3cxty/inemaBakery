@@ -1,8 +1,8 @@
-import { batchCost } from "@inema/domain";
+import { batchCost, deriveDeliveryStatus, type DeliveryStatus } from "@inema/domain";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import type { createDb } from "../db/client.js";
-import { ingredients, productTiers, productionBatchItems, productionBatchOutputs, productionBatches, recipeItems, recipes, stockMovements } from "../db/schema.js";
+import { ingredients, productTiers, productionBatchItems, productionBatchOutputs, productionBatches, recipeItems, recipeYields, recipes, shopTransfers, stockMovements } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 export type BatchMode = "default" | "inline_override" | "custom" | "reverse_calculator";
@@ -22,6 +22,26 @@ export type BatchPayload = {
 export class InsufficientStockError extends Error {
   code = "INSUFFICIENT_STOCK";
   constructor(public shortfalls: Shortfall[]) { super("Insufficient stock"); }
+}
+
+export type TransferInfo = { id: number; tierId: number; unitsSent: number; status: "pending" | "confirmed"; confirmedAt: string | Date | null };
+
+export function deriveBatchOutputs(yields: Array<{ tierId: number; units: number }>, scale: string) {
+  return yields.map((row) => ({
+    tierId: row.tierId,
+    units: new Decimal(row.units).times(scale).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber()
+  }));
+}
+
+export function attachDeliveryInfo<T extends { id: number }>(batches: T[], transfers: Array<TransferInfo & { batchId: number }>) {
+  return batches.map((batch) => {
+    const rows = transfers.filter((transfer) => transfer.batchId === batch.id);
+    return {
+      ...batch,
+      deliveryStatus: deriveDeliveryStatus(rows.map((transfer) => transfer.status)) as DeliveryStatus,
+      transfers: rows.map((row) => ({ id: row.id, tierId: row.tierId, unitsSent: row.unitsSent, confirmedAt: row.confirmedAt }))
+    };
+  });
 }
 
 export function resolveBatchLines(mode: BatchMode, recipeLines: Array<{ ingredientId: number; qtyBase: string; overrideUnitCostRwf?: string | null; note?: string | null }>, payload: Partial<BatchPayload>) {
@@ -90,7 +110,10 @@ export async function previewProduction(db: Db, recipeId: number, scale: string)
 }
 
 export async function listProductionBatches(db: Db) {
-  return db.select().from(productionBatches);
+  const batches = await db.select().from(productionBatches);
+  const ids = batches.map((batch) => batch.id);
+  const transfers = ids.length ? await db.select().from(shopTransfers).where(inArray(shopTransfers.batchId, ids)) : [];
+  return attachDeliveryInfo(batches, transfers);
 }
 
 export async function getProductionBatch(db: Db, batchId: number) {
@@ -102,14 +125,16 @@ export async function getProductionBatch(db: Db, batchId: number) {
   ]);
   const ingredientIds = [...new Set(items.map((item) => item.ingredientId))];
   const tierIds = [...new Set(outputs.map((output) => output.tierId))];
-  const [ingredientRows, tierRows] = await Promise.all([
+  const [ingredientRows, tierRows, transferRows] = await Promise.all([
     ingredientIds.length ? db.select().from(ingredients).where(inArray(ingredients.id, ingredientIds)) : Promise.resolve([]),
-    tierIds.length ? db.select().from(productTiers).where(inArray(productTiers.id, tierIds)) : Promise.resolve([])
+    tierIds.length ? db.select().from(productTiers).where(inArray(productTiers.id, tierIds)) : Promise.resolve([]),
+    db.select().from(shopTransfers).where(eq(shopTransfers.batchId, batchId))
   ]);
   const ingredientById = new Map(ingredientRows.map((row) => [row.id, row]));
   const tierById = new Map(tierRows.map((row) => [row.id, row]));
+  const [withDelivery] = attachDeliveryInfo([batch], transferRows);
   return {
-    ...batch,
+    ...withDelivery,
     items: items.map((item) => {
       const ingredient = ingredientById.get(item.ingredientId);
       return { ...item, name: ingredient?.name ?? "Unknown ingredient", baseUnit: ingredient?.baseUnit ?? "gram" };
@@ -123,9 +148,16 @@ export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode 
   return db.transaction(async (tx) => {
     const [recipe] = await tx.select().from(recipes).where(eq(recipes.id, input.recipeId));
     if (!recipe) throw new Error("Recipe not found");
-    const items = await tx.select().from(recipeItems).where(eq(recipeItems.recipeId, input.recipeId));
+    const [items, yieldRows] = await Promise.all([
+      tx.select().from(recipeItems).where(eq(recipeItems.recipeId, input.recipeId)),
+      tx.select().from(recipeYields).where(eq(recipeYields.recipeId, input.recipeId))
+    ]);
     const reversePayload = mode === "reverse_calculator" ? { ...input, baseRecipeUnits: recipe.baseRecipeUnits } : input;
     const resolved = resolveBatchLines(mode, items, reversePayload);
+    const outputScale = mode === "reverse_calculator" && recipe.baseRecipeUnits > 0
+      ? new Decimal(input.targetUnits ?? 0).dividedBy(recipe.baseRecipeUnits).toString()
+      : mode === "inline_override" ? "1" : input.scale ?? "1";
+    const outputs = input.outputs?.length ? input.outputs : deriveBatchOutputs(yieldRows, outputScale);
 
     if (input.saveAsTemplate && mode === "inline_override") {
       for (const item of resolved) {
@@ -159,8 +191,8 @@ export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode 
       totalProductionCostRwf: cost.totalCost.toDecimalPlaces(2).toString(), costComplete: cost.complete, actorUserId: input.actorUserId ?? null
     }).returning();
 
-    if (input.outputs?.length) {
-      await tx.insert(productionBatchOutputs).values(input.outputs.map((output) => ({ ...output, batchId: batch.id, actorUserId: input.actorUserId ?? null })));
+    if (outputs.length) {
+      await tx.insert(productionBatchOutputs).values(outputs.map((output) => ({ ...output, batchId: batch.id, actorUserId: input.actorUserId ?? null })));
     }
 
     for (const item of resolved) {

@@ -3,7 +3,26 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client.js";
 import { ingredients, productionBatchItems, productionBatches, products, recipeItems, recipes, stockMovements } from "../src/db/schema.js";
-import { getProductionBatch, InsufficientStockError, resolveBatchLines } from "../src/services/production.js";
+import { attachDeliveryInfo, deriveBatchOutputs, getProductionBatch, InsufficientStockError, resolveBatchLines } from "../src/services/production.js";
+
+describe("batch delivery helpers", () => {
+  it("derives batch outputs from recipe yields using decimal scaling", () => {
+    const yields = [{ tierId: 11, units: 13 }, { tierId: 12, units: 5 }];
+    expect(deriveBatchOutputs(yields, "2")).toEqual([{ tierId: 11, units: 26 }, { tierId: 12, units: 10 }]);
+    expect(deriveBatchOutputs(yields, "0.5")).toEqual([{ tierId: 11, units: 7 }, { tierId: 12, units: 3 }]);
+  });
+
+  it("attaches delivery status from transfer states per batch", () => {
+    const batches = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    const transfers = [
+      { batchId: 1, id: 10, tierId: 11, unitsSent: 5, status: "pending", confirmedAt: null },
+      { batchId: 2, id: 11, tierId: 11, unitsSent: 5, status: "confirmed", confirmedAt: "2026-11-22" }
+    ];
+    const result = attachDeliveryInfo(batches, transfers);
+    expect(result.map((row) => row.deliveryStatus)).toEqual(["pending_delivery", "delivered", "manufactured"]);
+    expect(result[0].transfers).toHaveLength(1);
+  });
+});
 
 describe("Task 7 production modes", () => {
   it("exposes structured insufficient-stock details", () => {
@@ -42,7 +61,8 @@ describe("Task 7 production modes", () => {
               if (current === 2) return [{ ingredientId: 42, qtyBase: "70", lineCostRwfSnapshot: "300" }];
               if (current === 3) return [{ tierId: 11, units: 13 }];
               if (current === 4) return [{ id: 42, name: "Amagi", baseUnit: "piece" }];
-              return [{ id: 11, label: "Standard" }];
+              if (current === 5) return [{ id: 11, label: "Standard" }];
+              return [{ id: 9, batchId: 3, tierId: 11, unitsSent: 13, status: "confirmed", confirmedAt: "2026-11-22" }];
             }
           })
         };
@@ -52,6 +72,8 @@ describe("Task 7 production modes", () => {
     const batch = await getProductionBatch(db, 3);
     expect(batch.items[0]).toMatchObject({ ingredientId: 42, name: "Amagi", baseUnit: "piece", qtyBase: "70" });
     expect(batch.outputs[0]).toMatchObject({ tierId: 11, label: "Standard" });
+    expect(batch.deliveryStatus).toBe("delivered");
+    expect(batch.transfers[0]).toMatchObject({ id: 9, unitsSent: 13 });
   });
 
   it("reverse-calculates target scale while keeping overhead separate", () => {
