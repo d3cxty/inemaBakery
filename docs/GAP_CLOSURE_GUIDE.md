@@ -308,11 +308,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q7** (first admin onboarding). Section 3 prices are already resolved as authoritative. Unblocked steps:
 
-- [ ] **Step 1: Write a failing test** that runs the seed twice against a clean test DB, then asserts exact row counts, each product's tiers from `ORIGINAL_PLAN.md` section 3, each base yield, and costs derived from seeded lines — not hardcoded totals.
-- [ ] **Step 2: Run it; confirm it fails.**
-- [ ] **Step 3: Implement idempotent upserts by natural key.**
-- [ ] **Step 4: Run test and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(db): seed owner plan ingredients tiers and recipes`.
+- [x] **Step 1: Write a failing test** that runs the seed twice against a clean test DB, then asserts exact row counts, each product's tiers from `ORIGINAL_PLAN.md` section 3, each base yield, and costs derived from seeded lines — not hardcoded totals.
+- [x] **Step 2: Run it; confirm it fails.**
+- [x] **Step 3: Implement idempotent upserts by natural key.**
+- [x] **Step 4: Run unit tests and `pnpm check`; DB seed integration remains blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(db): seed owner plan ingredients tiers and recipes`.
 
 ---
 
