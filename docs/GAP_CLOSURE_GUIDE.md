@@ -363,11 +363,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **Files:** `apps/api/Dockerfile`, `apps/api/tsconfig.json`, `packages/domain/tsconfig.json`, `apps/api/src/index.ts`, `apps/api/src/app.ts`, `apps/api/src/middleware/requestId.ts`, `docs/RESTORE.md`
 
-- [ ] **Step 1: Write a failing check** that `docker build -f apps/api/Dockerfile .` succeeds and the container serves `/health`, and that `pnpm db:generate` reports no drift.
-- [ ] **Step 2: Run it; confirm it fails.**
-- [ ] **Step 3: Fix domain emit path, API dist path, DB pool shutdown, request-id in pino logs, CSV size limit, missing migration snapshot, and document a tested restore sequence.**
-- [ ] **Step 4: Run the check and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `fix(ops): build shutdown logging and migration hygiene`.
+- [x] **Step 1: Write a failing check** that `docker build -f apps/api/Dockerfile .` succeeds and the container serves `/health`, and that `pnpm db:generate` reports no drift.
+- [x] **Step 2: Run it; confirm it fails.**
+- [x] **Step 3: Fix domain emit path, API dist path, DB pool shutdown, request-id in pino logs, CSV size limit, missing migration snapshot, and document a tested restore sequence.**
+- [ ] **Step 4: Docker build remains environment-blocked because Docker CLI is unavailable; non-Docker `pnpm check` and `pnpm db:generate` pass.**
+- [x] **Step 5: Commit** `fix(ops): build shutdown logging and migration hygiene`.
 
 ### Task 16: Final original-plan audit
 

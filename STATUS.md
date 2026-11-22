@@ -120,3 +120,4 @@ All UI work follows `docs/UI_OVERHAUL_GUIDE.md`; behavior follows `docs/ORIGINAL
 2026-11-22 | Copilot | Task 12 | Added phone/PIN login, role-aware AppShell navigation, middleware route guards and centralized UI copy/metadata. No protected seed or build-info files were staged.
 2026-11-22 | Copilot | Task 13 | Added role-specific bakery/shop core screens, four batch mode UI, requests/transfers/shop flows, reports/settings/audit/users, with loading/empty/error patterns and role-safe fields. pnpm check passed; no protected seed/build-info files staged.
 2026-11-22 | Copilot | Task 14 | Added INEMA BAKERY manifest, 192/512 icons, favicon metadata, app-shell-only service worker and client registration. pnpm check passed.
+2026-11-22 | Copilot | Task 15 | Fixed API/domain build emit paths, pool shutdown, request IDs, 1MB CSV limit, migration snapshots and restore docs. pnpm check and db:generate pass; Docker CLI/build check unavailable in this environment.
