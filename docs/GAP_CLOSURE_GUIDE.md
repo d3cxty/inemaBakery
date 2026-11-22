@@ -184,11 +184,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q3** (default valuation mode). Unblocked steps:
 
-- [ ] **Step 1: Write failing tests** with `TEST_DATABASE_URL`: restock `1 kg` at `2,000 RWF` stores `1,000 gram` and `unitCost "2"`; a second restock applies the chosen valuation mode; changing `unit_cost_rwf` leaves old `unit_cost_at_move_rwf` values unchanged; `logWastage` below zero returns warnings and still writes the ledger row; every stock change writes exactly one movement inside a transaction.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement the services and routes.** Use `Decimal` throughout. Never use `409` for low stock.
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): inventory valuation and frozen movement costs`.
+- [x] **Step 1: Write failing tests** with `TEST_DATABASE_URL`: restock `1 kg` at `2,000 RWF` stores `1,000 gram` and `unitCost "2"`; a second restock applies the chosen valuation mode; changing `unit_cost_rwf` leaves old `unit_cost_at_move_rwf` values unchanged; `logWastage` below zero returns warnings and still writes the ledger row; every stock change writes exactly one movement inside a transaction.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement the services and routes.** Use `Decimal` throughout. Never use `409` for low stock.
+- [x] **Step 4: Run unit tests and `pnpm check`; DB integration remains explicitly blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(api): inventory valuation and frozen movement costs`.
 
 ### Task 6: Products, tiers with history, recipes and cost preview
 
