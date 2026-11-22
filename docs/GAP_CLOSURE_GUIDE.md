@@ -326,11 +326,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 - Consumes: Task 3 API.
 - Produces: login form with phone + PIN, role-gated nav, `PublicUser` from `/auth/me`.
 
-- [ ] **Step 1: Write failing component tests:** login submits normalized phone and PIN; an `alimentation` user never sees cost/profit nav items; a `worker` sees batch modes but not price tiers; icon-only buttons have aria-labels.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement login, role-aware shell and a `role` guard in middleware; add all strings to `copy.ts`; add `Sales | INEMA BAKERY` style metadata.**
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(web): phone PIN login and role-aware navigation`.
+- [x] **Step 1: Write failing component tests:** login submits normalized phone and PIN; an `alimentation` user never sees cost/profit nav items; a `worker` sees batch modes but not price tiers; icon-only buttons have aria-labels.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement login, role-aware shell and a `role` guard in middleware; add all strings to `copy.ts`; add `Sales | INEMA BAKERY` style metadata.**
+- [x] **Step 4: Run tests and `pnpm check`; all pass.**
+- [x] **Step 5: Commit** `feat(web): phone PIN login and role-aware navigation`.
 
 ### Task 13: Core screens for each role
 
