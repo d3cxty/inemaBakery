@@ -88,6 +88,45 @@ The live app already uses Aiven via `DATABASE_URL` in `apps/api/.env`. Docker is
 - `docker build -f apps/api/Dockerfile .` in Task 15 is only a container build
   check for deployment; it is unrelated to the local Postgres service.
 
+## REVIEWER FINDINGS — UI screens (2026-11-22, do not close Task 16 until fixed or answered)
+
+I read every page under `apps/web/src/app`. There ARE real inputs and no literally
+blank pages, but several controls are decorative and the home stats are admin-only.
+
+1. **Home stats are admin-only.** `apps/web/src/app/page.tsx:18` renders the
+   gross-profit/revenue/cost card only when `role === "admin"`. Workers and
+   alimentation see only quick links plus two tiles whose value is the literal
+   word "View" (no count). Owner asked for a home page with statistics, not a
+   blank sheet. Add role-safe counts for non-admin (e.g. batches today, pending
+   requests, sales units) and real numbers for the Low stock / Price missing
+   tiles. Keep margin/profit hidden from non-admin.
+2. **Fake / non-functional controls:**
+   - `apps/web/src/app/users/page.tsx:13` — "Add user" only sets an error string
+     "User management API is not available yet". D6 requires admin create users
+     and reset PINs. Needs a real form + API route, or removal.
+   - `apps/web/src/app/production/new/page.tsx:27` — "Save these changes as a
+     template" checkbox has no `checked`/`onChange`; it is not wired. D5 requires
+     explicit save-as-template to create a recipe version.
+   - `apps/web/src/app/prices/page.tsx:30` — "Import CSV" has no `onClick`.
+   - `apps/web/src/app/reports/page.tsx:13-14` — `period` (Day/Week/Month/Custom)
+     changes state but the fetch is always `?from=${date}&to=${date}`. The control
+     does nothing.
+   - `apps/web/src/app/recipes/[id]/page.tsx:15` — "Edit" links to
+     `/recipes/{id}/edit`; no such route exists (`find apps/web/src/app` confirms
+     it). Broken link / 404. Either build the edit screen or remove the link.
+3. **`apps/web/src/app/prices/page.tsx:16`** calls `void load()` during render
+   (`if (!rows && !error) void load()`). Side effect in render can loop. Use
+   `useEffect`.
+4. **Hardcoded UI strings** across pages (`"Log a batch"`, `"Save sales"`,
+   `"Add ingredient"`, `"Price you pay"`, `"New recipe"`, `"Tier {id}"`, etc.).
+   UI rule requires all strings in `lib/copy.ts`.
+5. **Verify role gating for cost data** on `/stock`, `/recipes`, `/production`:
+   `StockLevelCard` receives `unitCost` for every role. D3 permits worker line
+   costs but forbids any cost field for `alimentation`. Confirm both API filtering
+   and UI hiding, or fix.
+6. **No visual verification has been done.** I did not run the app or check 360px
+   and 1024px. Task 16 must do the real layout check, not just file presence.
+
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
