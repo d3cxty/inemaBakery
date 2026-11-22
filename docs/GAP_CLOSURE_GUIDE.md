@@ -2,6 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **DATABASE WARNING — READ FIRST.** The running app uses Aiven via `DATABASE_URL`
+> in `apps/api/.env`. Do **not** start Docker Postgres. `TEST_DATABASE_URL` is
+> unset, so the `localhost:5433` fallback in `schema.test.ts` is stale. Never run
+> migration or seed tests against the live Aiven database — they write data. If
+> no separate test database URL is supplied, leave DB integration tests written,
+> mark them blocked in `docs/AGENT_COORDINATION.md`, and continue with unit tests.
+
 **Goal:** Replace the current single-PIN, g/ml/pc bakery skeleton with the owner's original plan: phone+PIN roles, gram/piece/fraction/flat inventory, four batch modes, bakery-to-shop workflow, and full profit/margin reporting.
 
 **Architecture:** Keep the pnpm monorepo split — pure math in `packages/domain`, all DB access and business rules in `apps/api/src/services`, thin Zod-validated routes, and a Next.js UI that only calls the API. Add users/roles, per-batch line snapshots, requests, transfers, shop stock and audit tables through new Drizzle migrations; do not rewrite history in the existing ledger.

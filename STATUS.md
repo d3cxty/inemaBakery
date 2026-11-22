@@ -2,6 +2,7 @@
 > The owner's original plan in `docs/ORIGINAL_PLAN.md` is now the source of truth. `docs/UI_OVERHAUL_GUIDE.md` defines the UI, `docs/GAP_CLOSURE_GUIDE.md` holds the remaining tasks. This file is a historical handoff log; its `[x]` marks do not mean the original plan is satisfied.
 Rule: take the FIRST unchecked task in `docs/GAP_CLOSURE_GUIDE.md`. Finish, test, commit, tick, add a handoff line. Any agent/tool may continue.
 All UI work follows `docs/UI_OVERHAUL_GUIDE.md`; behavior follows `docs/ORIGINAL_PLAN.md`; token values come from BUILD_GUIDE section 11.2.
+**Database warning:** app uses Aiven (`DATABASE_URL` in apps/api/.env). No Docker Postgres. No test DB URL is set — never run migration/seed tests against live Aiven. See `docs/AGENT_COORDINATION.md`.
 
 ## Phase 0 — Bootstrap
 - [x] T01 Create AGENTS.md and .github/copilot-instructions.md from BUILD_GUIDE section 4
