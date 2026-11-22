@@ -92,11 +92,11 @@
 **Interfaces:**
 - Produces: product `create/update/delete` and tier `delete` services; admin-only `POST/PATCH/DELETE /products`, `DELETE /products/tiers/:id`; login error message `Set up the database and seed an admin before signing in.`
 
-- [ ] **Step 1: Write failing tests** for product create/update/delete, tier delete guard, admin-only role checks, and the new unauthenticated message.
-- [ ] **Step 2: Run the targeted API tests; verify failures.**
-- [ ] **Step 3: Implement services, routes and auth message without changing password hashing or role rules.**
-- [ ] **Step 4: Run API tests, lint, typecheck; all pass.**
-- [ ] **Step 5: Commit `feat(api): complete product and tier CRUD with clear auth errors`.**
+- [x] **Step 1: Write failing tests** for product create/update/delete, tier delete guard, admin-only role checks, and the new unauthenticated message.
+- [x] **Step 2: Run the targeted API tests; verify failures.**
+- [x] **Step 3: Implement services, routes and auth message without changing password hashing or role rules.**
+- [x] **Step 4: Run API tests, lint, typecheck; all pass.**
+- [x] **Step 5: Commit `feat(api): complete product and tier CRUD with clear auth errors`.**
 
 ### Task 5: Ingredient and stock UI optimization
 

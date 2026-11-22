@@ -17,11 +17,11 @@ export const canonicalTiers = {
 
 export async function listProducts(db: Db) {
   const rows = await db.select().from(products);
-  const present = new Set(rows.map((row) => row.name));
-  return canonicalProducts.map((name) => {
-    const row = rows.find((candidate) => candidate.name === name);
-    return row ?? { id: 0, name, active: true, actorUserId: null };
-  }).filter((row) => present.size === 0 || canonicalProducts.includes(row.name as typeof canonicalProducts[number])).filter((row) => row.name !== "Sambusa" && row.name !== "Mandazi" && row.name !== "Bread");
+  const legacy = new Set(["Sambusa", "Mandazi", "Bread"]);
+  if (rows.length === 0) {
+    return canonicalProducts.map((name) => ({ id: 0, name, active: true, actorUserId: null }));
+  }
+  return rows.filter((row) => !legacy.has(row.name));
 }
 
 export async function listTiers(db: Db) {

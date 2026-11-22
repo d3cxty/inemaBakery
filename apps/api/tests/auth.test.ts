@@ -69,4 +69,21 @@ describe("auth routes", () => {
     const response = await request(app).post("/api/v1/auth/login").send({ phone: "0788123456", pin: "0000" });
     expect(response.status).toBe(429);
   });
+
+  it("explains that database setup is needed when no database is configured", async () => {
+    const original = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const app = createApp("http://localhost:3000", {
+        sessionSecret: "test-session-secret-that-is-at-least-32-chars",
+        production: false
+      });
+      const response = await request(app).post("/api/v1/auth/login").send({ phone: "0788123456", pin: "2468" });
+      expect(response.status).toBe(401);
+      expect(response.body.error.message).toBe("Set up the database and seed an admin before signing in.");
+    } finally {
+      if (original === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = original;
+    }
+  });
 });

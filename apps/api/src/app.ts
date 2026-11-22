@@ -12,6 +12,7 @@ import { createDb } from "./db/client.js";
 import { ingredientsRouter } from "./routes/ingredients.js";
 import { recipesRouter } from "./routes/recipes.js";
 import { productsRouter } from "./routes/products.js";
+import { adminProductsRouter } from "./routes/products-admin.js";
 import { stockRouter } from "./routes/stock.js";
 import { productionRouter } from "./routes/production.js";
 import { salesRouter } from "./routes/sales.js";
@@ -60,10 +61,11 @@ export function createApp(
   app.locals.databaseClient = database?.client;
   if (database) app.locals.sessionUserLoader = (id: number) => loadPublicUserById(database.db, id);
   const login = auth.login ?? (database ? dbLogin(database.db) : async () => {
-    throw Object.assign(new Error("Authentication unavailable"), { code: "UNAUTHENTICATED", status: 401 });
+    throw Object.assign(new Error("Set up the database and seed an admin before signing in."), { code: "UNAUTHENTICATED", status: 401 });
   });
   app.use("/api/v1/auth", authRouter({ ...auth, login }));
   app.use("/api/v1/ingredients", ingredientsRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/products", adminProductsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/products", productsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/prices", productsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/recipes", recipesRouter(database?.db ?? (undefined as never)));
