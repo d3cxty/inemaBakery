@@ -206,6 +206,35 @@ app's own `hashPin` and `resolvePurchaseUnit`: 15 ingredients, 6 products,
 API reads return 200. The repo seed file still needs the packetShare fix before
 `pnpm db:seed` can be trusted.
 
+## BLOCKER — login succeeds but every page redirects back to /login (2026-11-22)
+
+Owner reported "nothing is happening on login". Server logs prove the API login
+works: browser `POST /api/v1/auth/login` returns **200** with
+`Set-Cookie: session=s%3A%7B...%7D.<sig>; HttpOnly; SameSite=Lax`.
+
+The redirect comes from `apps/web/src/middleware.ts:6-14`: it reads the `session`
+cookie and tries `JSON.parse(decodeURIComponent(cookie))`. The API uses an
+**Express signed cookie** in the form `s:<base64-json>.<signature>`, so that
+parse always throws, `readRole()` returns `undefined`, and line 21 redirects to
+`/login` for every protected route.
+
+Verified with curl:
+
+```
+signed API cookie   GET / -> 307 http://localhost:3000/login
+plain JSON cookie   GET / -> 200
+```
+
+Fix options (pick one, keep API as the security boundary):
+
+1. Preferred: in middleware, forward the `session` cookie to
+   `/api/v1/auth/me` and use the returned `user.role`; redirect on 401.
+2. Have the API also set a readable (non-httpOnly) `role` cookie for UI gating;
+   the API must still enforce roles on every route. Do not simply strip the
+   signature and parse the payload as the only check.
+
+Do not close Task 16 until a real browser login lands on `/` and stays there.
+
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
