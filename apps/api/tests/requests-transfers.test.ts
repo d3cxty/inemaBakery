@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { auditLog, productionRequests, products, productTiers, shopStock, shopTransfers, users } from "../src/db/schema.js";
+import { attachTransferInfo } from "../src/services/transfers.js";
 
 function appFor(role: "admin" | "worker" | "alimentation") {
   const user = { id: 1, phone: "0788123456", role, active: true };
@@ -20,6 +21,16 @@ async function agentFor(role: "admin" | "worker" | "alimentation") {
   await agent.post("/api/v1/auth/login").send({ phone: "0788123456", pin: "2468" });
   return agent;
 }
+
+describe("shop transfer labels", () => {
+  it("attaches tier and product names to transfer rows", () => {
+    const [enriched] = attachTransferInfo(
+      [{ id: 1, batchId: 3, tierId: 11, productionRequestId: 9, unitsSent: 4, status: "pending", confirmedAt: null }],
+      { tiers: [{ id: 11, label: "Large", productId: 5 }], products: [{ id: 5, name: "Bread" }] }
+    );
+    expect(enriched).toMatchObject({ tierLabel: "Large", productName: "Bread", batchId: 3, productionRequestId: 9 });
+  });
+});
 
 describe("Task 8 production requests and shop transfers", () => {
   it("requires authentication for every Task 8 route", async () => {

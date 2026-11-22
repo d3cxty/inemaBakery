@@ -1,8 +1,9 @@
-import { eq, and } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
-import { auditLog, productionBatches, shopStock, shopTransfers } from "../db/schema.js";
+import { auditLog, productTiers, products, productionBatches, shopStock, shopTransfers } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
+type TransferRow = typeof shopTransfers.$inferSelect;
 export type CreateShopTransferInput = {
   batchId: number;
   productionRequestId?: number | null;
@@ -11,14 +12,43 @@ export type CreateShopTransferInput = {
   actorUserId: number;
 };
 
+export function attachTransferInfo<T extends Pick<TransferRow, "id" | "tierId">>(
+  rows: T[],
+  lookup: { tiers: Array<{ id: number; label: string; productId: number }>; products: Array<{ id: number; name: string }> }
+) {
+  const tierById = new Map(lookup.tiers.map((tier) => [tier.id, tier]));
+  const productNames = new Map(lookup.products.map((product) => [product.id, product.name]));
+  return rows.map((row) => {
+    const tier = tierById.get(row.tierId);
+    return {
+      ...row,
+      tierLabel: tier?.label ?? null,
+      productName: tier ? productNames.get(tier.productId) ?? null : null
+    };
+  });
+}
+
+async function enrichTransfers(db: Db, rows: TransferRow[]) {
+  const tierIds = [...new Set(rows.map((row) => row.tierId))];
+  const tierRows = tierIds.length
+    ? await db.select({ id: productTiers.id, label: productTiers.label, productId: productTiers.productId }).from(productTiers).where(inArray(productTiers.id, tierIds))
+    : [] as Array<{ id: number; label: string; productId: number }>;
+  const productIds = [...new Set(tierRows.map((tier) => tier.productId))];
+  const productRows = productIds.length
+    ? await db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds))
+    : [] as Array<{ id: number; name: string }>;
+  return attachTransferInfo(rows, { tiers: tierRows, products: productRows });
+}
+
 export async function listShopTransfers(db: Db) {
-  return db.select().from(shopTransfers);
+  return enrichTransfers(db, await db.select().from(shopTransfers));
 }
 
 export async function getShopTransfer(db: Db, transferId: number) {
   const [row] = await db.select().from(shopTransfers).where(eq(shopTransfers.id, transferId));
   if (!row) throw Object.assign(new Error("Shop transfer not found"), { code: "NOT_FOUND", status: 404 });
-  return row;
+  const [enriched] = await enrichTransfers(db, [row]);
+  return enriched;
 }
 
 export async function createShopTransfer(db: Db, input: CreateShopTransferInput) {

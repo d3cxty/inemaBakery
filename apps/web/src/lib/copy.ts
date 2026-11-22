@@ -65,6 +65,12 @@ export const copy = {
     wastage: "Wastage",
     adjustment: "Adjustment"
   },
+  transfers: {
+    batch: "Batch",
+    confirmed: "Confirmed",
+    pending: "Pending",
+    confirmReceipt: "Confirm receipt"
+  },
   delivery: {
     manufactured: "Manufactured",
     pendingDelivery: "Pending delivery",
@@ -136,6 +142,10 @@ export const copy = {
     countedCash: "Counted cash",
     countedMomo: "Counted MoMo",
     unsold: "Unsold",
+    sent: "Sent",
+    sold: "Sold",
+    balance: "Balance",
+    unsoldOrWasted: "Unsold or wasted",
     leftover: "Leftover",
     wastage: "Wastage",
     variance: "Difference",
