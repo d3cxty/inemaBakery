@@ -113,7 +113,7 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
 
   return (
     <div className="min-h-screen bg-flour">
-      <aside className="fixed inset-y-0 left-0 hidden w-52 border-r border-mist bg-surface p-3 md:block">
+      <aside className="fixed inset-y-0 left-0 hidden border-r border-mist bg-surface p-3 md:block md:w-52">
         <Link href="/" className="mb-4 flex min-h-12 items-center gap-2 px-2 font-heading text-base font-semibold text-leaf" aria-label={copy.appName}>
           <span className="rounded-xl bg-leaf p-2 text-surface"><Icon name="ingredient" size={22} /></span>
           {copy.appName}
