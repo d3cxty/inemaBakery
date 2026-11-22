@@ -155,6 +155,28 @@ so nobody could log in. A demo admin was seeded locally for manual checking.
 **Do not close Task 16 until the migration file itself is fixed** — a fresh
 database must be able to run `pnpm db:migrate` from zero successfully.
 
+## BLOCKER — seed.ts is syntactically corrupt (found 2026-11-22)
+
+`pnpm db:seed` fails at parse time:
+
+```
+apps/api/src/db/seed.ts:28:41: ERROR: Expected "}" but found "environment"
+```
+
+Line 28 literally reads:
+
+```ts
+          target: ingredients.name,ocker environment.
+```
+
+This looks like stray text accidentally inserted during the Task 11 seed merge.
+Fix the line (it should be `target: ingredients.name,` followed by the `set: {`
+block on line 31) and verify `pnpm db:seed` runs cleanly from an empty database.
+For the owner's manual check I created the admin directly in the DB with the
+app's own `hashPin`, so login works; master data (15 ingredients, 6 products,
+12 tiers, 6 recipes) was already present. Do not close Task 16 until both this
+and the 0002 migration bug are fixed.
+
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
