@@ -1,16 +1,33 @@
 import { preservesBaseUnit, resolvePurchaseUnit, unitCost, type PurchaseUnitType } from "@inema/domain";
+import { Decimal } from "decimal.js";
 import { and, eq, ilike, lt, isNull } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
-import { ingredients } from "../db/schema.js";
+import { ingredients, productionBatchItems, recipeItems, stockMovements } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 export class IngredientNotFoundError extends Error {}
+
+type PacketBase = "g" | "ml" | "pc" | "fraction" | "flat";
+
+export type CreateIngredientInput = {
+  name: string;
+  purchaseUnitType: PurchaseUnitType;
+  size?: string;
+  packetBase?: PacketBase;
+  packetShare?: string;
+  purchasePriceRwf?: string;
+  lowStockThreshold?: string;
+  startingStock?: string;
+};
 
 export type UpdateIngredientInput = {
   name?: string;
   purchaseUnitType?: PurchaseUnitType;
   size?: string;
-  packetBase?: "g" | "ml" | "pc";
+  packetBase?: PacketBase;
+  packetShare?: string;
+  purchasePriceRwf?: string;
+  lowStockThreshold?: string;
 };
 
 export async function listIngredients(db: Db, search?: string, filter?: "low" | "missing-price") {
@@ -27,13 +44,14 @@ export async function getIngredient(db: Db, id: number) {
   if (!ingredient) throw new IngredientNotFoundError("Ingredient not found");
   return ingredient;
 }
-export async function createIngredient(db: Db, input: { name: string; purchaseUnitType: Parameters<typeof resolvePurchaseUnit>[0]; size?: string; packetBase?: "gram" | "piece" | "fraction" | "flat" | "g" | "ml" | "pc"; purchasePriceRwf?: string; startingStock?: string }) {
-  const resolved = resolvePurchaseUnit(input.purchaseUnitType, { size: input.size, packetBase: input.packetBase });
+export async function createIngredient(db: Db, input: CreateIngredientInput) {
+  const resolved = resolvePurchaseUnit(input.purchaseUnitType, { size: input.size, packetBase: input.packetBase, packetShare: input.packetShare });
   const cost = input.purchasePriceRwf === undefined ? null : unitCost(input.purchasePriceRwf, resolved.baseQtyPerPurchaseUnit);
   const [created] = await db.insert(ingredients).values({
     name: input.name, baseUnit: resolved.baseUnit, purchaseUnitType: input.purchaseUnitType,
     baseQtyPerPurchaseUnit: resolved.baseQtyPerPurchaseUnit.toString(), purchasePriceRwf: input.purchasePriceRwf,
-    unitCostRwf: cost?.toString(), currentStock: input.startingStock ?? "0"
+    unitCostRwf: cost?.toString(), currentStock: input.startingStock ?? "0",
+    lowStockThreshold: input.lowStockThreshold ?? null
   }).returning();
   return created;
 }
@@ -51,22 +69,30 @@ export async function renameIngredient(db: Db, id: number, name: string) {
 }
 export async function updateIngredient(db: Db, id: number, input: UpdateIngredientInput) {
   const ingredient = await getIngredient(db, id);
-  const resolved = input.purchaseUnitType === undefined ? null : resolvePurchaseUnit(input.purchaseUnitType, {
+  const type = input.purchaseUnitType ?? ingredient.purchaseUnitType;
+  const changingConversion = input.purchaseUnitType !== undefined || input.size !== undefined || input.packetBase !== undefined || input.packetShare !== undefined;
+  const packetBaseFallback = ingredient.baseUnit === "gram" ? "g" : ingredient.baseUnit === "piece" ? "pc" : ingredient.baseUnit;
+  const resolved = changingConversion ? resolvePurchaseUnit(type, {
     size: input.size,
-    packetBase: input.packetBase
-  });
+    packetBase: input.packetBase ?? (type === "packet" ? packetBaseFallback : undefined),
+    packetShare: input.packetShare
+  }) : null;
   if (resolved && !preservesBaseUnit(ingredient.baseUnit, resolved.baseUnit)) {
     throw Object.assign(new Error("That purchase unit would reinterpret stored stock and history. Choose a unit in the same base family."), { code: "CONFLICT", status: 409 });
   }
-  const nextCost = resolved ? unitCost(ingredient.purchasePriceRwf, resolved.baseQtyPerPurchaseUnit) : ingredient.unitCostRwf;
+  const baseQty = resolved ? resolved.baseQtyPerPurchaseUnit : new Decimal(ingredient.baseQtyPerPurchaseUnit);
+  const price = input.purchasePriceRwf !== undefined ? input.purchasePriceRwf : ingredient.purchasePriceRwf;
+  const nextCost = resolved || input.purchasePriceRwf !== undefined ? unitCost(price, baseQty) : ingredient.unitCostRwf;
   const values = {
     ...(input.name === undefined ? {} : { name: input.name }),
     ...(resolved ? {
-      purchaseUnitType: input.purchaseUnitType as PurchaseUnitType,
+      purchaseUnitType: type,
       baseUnit: resolved.baseUnit,
-      baseQtyPerPurchaseUnit: resolved.baseQtyPerPurchaseUnit.toString(),
-      unitCostRwf: nextCost === null || nextCost === undefined ? null : nextCost.toString()
+      baseQtyPerPurchaseUnit: baseQty.toString()
     } : {}),
+    ...(nextCost === undefined ? {} : { unitCostRwf: nextCost === null ? null : nextCost.toString() }),
+    ...(input.purchasePriceRwf === undefined ? {} : { purchasePriceRwf: input.purchasePriceRwf }),
+    ...(input.lowStockThreshold === undefined ? {} : { lowStockThreshold: input.lowStockThreshold }),
     updatedAt: new Date()
   };
   try {
@@ -78,6 +104,20 @@ export async function updateIngredient(db: Db, id: number, input: UpdateIngredie
     }
     throw error;
   }
+}
+
+export async function deleteIngredient(db: Db, id: number) {
+  const [movements, recipeLines, batchLines] = await Promise.all([
+    db.select().from(stockMovements).where(eq(stockMovements.ingredientId, id)),
+    db.select().from(recipeItems).where(eq(recipeItems.ingredientId, id)),
+    db.select().from(productionBatchItems).where(eq(productionBatchItems.ingredientId, id))
+  ]);
+  if (movements.length || recipeLines.length || batchLines.length) {
+    throw Object.assign(new Error("Ingredient has stock or recipe history and cannot be deleted"), { code: "CONFLICT", status: 409 });
+  }
+  const [deleted] = await db.delete(ingredients).where(eq(ingredients.id, id)).returning();
+  if (!deleted) throw Object.assign(new Error("Ingredient not found"), { code: "NOT_FOUND", status: 404 });
+  return deleted;
 }
 
 export async function updateIngredientPrice(db: Db, id: number, price: string) {

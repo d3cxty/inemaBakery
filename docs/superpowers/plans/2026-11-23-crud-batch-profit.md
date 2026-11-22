@@ -60,11 +60,11 @@
 - Consumes: `ingredientWriteSchema`, `resolvePurchaseUnit`, `unitCost` from `@inema/domain`.
 - Produces: `createIngredient(db, input)`, `updateIngredient(db, id, input)`, `deleteIngredient(db, id)`; `PATCH /ingredients/:id` accepts the full write schema; `DELETE /ingredients/:id` is admin-only and guarded.
 
-- [ ] **Step 1: Write failing service tests** for full edit (name + unit + price + threshold in one call), price-only edit preserving unit cost history, and delete refusal when movement/recipe rows exist.
-- [ ] **Step 2: Run `pnpm --filter @inema/api test -- ingredients.test.ts crud-guards.test.ts`; verify failures.**
-- [ ] **Step 3: Implement unified service input, route schema and guarded delete; keep `PATCH /:id/price` for compatibility.**
-- [ ] **Step 4: Run API tests, lint, typecheck; all pass.**
-- [ ] **Step 5: Commit `feat(api): complete ingredient create, edit, and guarded delete`.**
+- [x] **Step 1: Write failing service tests** for full edit (name + unit + price + threshold in one call), price-only edit preserving unit cost history, and delete refusal when movement/recipe rows exist.
+- [x] **Step 2: Run `pnpm --filter @inema/api test -- ingredients.test.ts crud-guards.test.ts`; verify failures.**
+- [x] **Step 3: Implement unified service input, route schema and guarded delete; keep `PATCH /:id/price` for compatibility.**
+- [x] **Step 4: Run API tests, lint, typecheck; all pass.**
+- [x] **Step 5: Commit `feat(api): complete ingredient create, edit, and guarded delete`.**
 
 ### Task 3: Two-path batch API with frozen profit
 

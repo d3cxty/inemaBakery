@@ -24,7 +24,7 @@ export const updateUserSchema = z.object({
 export const resetPinSchema = z.object({ pin: pinSchema });
 
 export const purchaseUnitTypeSchema = z.enum(["kg", "g", "sack", "packet", "carton", "litre", "ml", "piece", "tray"]);
-export const ingredientWriteSchema = z.object({
+export const ingredientWriteFields = z.object({
   name: z.string().trim().min(1).max(100),
   purchaseUnitType: purchaseUnitTypeSchema,
   size: decimalString.optional(),
@@ -33,7 +33,11 @@ export const ingredientWriteSchema = z.object({
   purchasePriceRwf: decimalString.optional(),
   lowStockThreshold: decimalString.optional(),
   startingStock: decimalString.optional()
-}).superRefine((value, context) => {
+});
+
+type IngredientWriteFields = z.infer<typeof ingredientWriteFields>;
+
+function refineIngredientWrite(value: Partial<IngredientWriteFields>, context: z.RefinementCtx) {
   const positive = (field: "size" | "packetShare", raw: string | undefined) => {
     if (raw !== undefined && !new Decimal(raw).gt(0)) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} must be greater than zero` });
@@ -41,7 +45,7 @@ export const ingredientWriteSchema = z.object({
   };
   positive("size", value.size);
   positive("packetShare", value.packetShare);
-  if (["sack", "carton", "tray"].includes(value.purchaseUnitType) && value.size === undefined) {
+  if (["sack", "carton", "tray"].includes(value.purchaseUnitType ?? "") && value.size === undefined) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["size"], message: "This purchase unit needs a size" });
   }
   if (value.purchaseUnitType === "packet") {
@@ -51,4 +55,14 @@ export const ingredientWriteSchema = z.object({
   } else if (value.packetBase !== undefined || value.packetShare !== undefined) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["packetBase"], message: "Packet fields require a packet purchase unit" });
   }
-});
+}
+
+export const ingredientWriteSchema = ingredientWriteFields.superRefine(refineIngredientWrite);
+export const ingredientUpdateSchema = ingredientWriteFields.omit({ startingStock: true }).partial()
+  .refine((value) => Object.keys(value).length > 0, { message: "At least one ingredient field is required" })
+  .superRefine((value, context) => {
+    refineIngredientWrite(value, context);
+    if ((value.size !== undefined || value.packetBase !== undefined || value.packetShare !== undefined) && value.purchaseUnitType === undefined) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["purchaseUnitType"], message: "Purchase unit is required with conversion fields" });
+    }
+  });

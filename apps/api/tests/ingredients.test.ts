@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { importPrices, renameIngredient, updateIngredient } from "../src/services/ingredients.js";
+import { stockMovements } from "../src/db/schema.js";
+import { createIngredient, deleteIngredient, importPrices, renameIngredient, updateIngredient } from "../src/services/ingredients.js";
 
 describe("ingredient price import", () => {
   it("previews matched, changed, and unmatched rows without applying", async () => {
@@ -69,5 +70,81 @@ describe("ingredient price import", () => {
       update: () => ({ set: () => ({ where: () => ({ returning: async () => { throw { code: "23505" }; } }) }) })
     } as never;
     await expect(renameIngredient(db, 1, "Taken")).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+});
+
+describe("full ingredient editor", () => {
+  it("creates a carton ingredient with derived base quantity, unit cost and threshold", async () => {
+    let inserted: Record<string, unknown> = {};
+    const db = {
+      insert: () => ({ values: (values: Record<string, unknown>) => {
+        inserted = values;
+        return { returning: async () => [{ id: 7, ...values }] };
+      } })
+    } as never;
+    const result = await createIngredient(db, {
+      name: "Eggs", purchaseUnitType: "carton", size: "24", purchasePriceRwf: "7200",
+      startingStock: "48", lowStockThreshold: "12"
+    });
+    expect(result).toMatchObject({
+      name: "Eggs", baseUnit: "piece", baseQtyPerPurchaseUnit: "24", unitCostRwf: "300",
+      currentStock: "48", lowStockThreshold: "12"
+    });
+    expect(inserted).not.toHaveProperty("unit_cost_at_move");
+  });
+
+  it("edits name, unit, total price and threshold in one call without touching stock", async () => {
+    const row = {
+      id: 3, name: "Ifarini", currentStock: "5000", baseUnit: "gram", purchaseUnitType: "kg",
+      baseQtyPerPurchaseUnit: "1000", purchasePriceRwf: "1200", unitCostRwf: "1.2", lowStockThreshold: null
+    };
+    let updatedValues: Record<string, unknown> = {};
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [row] }) }),
+      update: () => ({ set: (values: Record<string, unknown>) => {
+        updatedValues = values;
+        return { where: () => ({ returning: async () => [{ ...row, ...values }] }) };
+      } })
+    } as never;
+    const result = await updateIngredient(db, 3, {
+      name: "Ifarini mpya", purchaseUnitType: "packet", size: "500", packetBase: "g",
+      purchasePriceRwf: "1500", lowStockThreshold: "250"
+    });
+    expect(result).toMatchObject({
+      name: "Ifarini mpya", purchaseUnitType: "packet", baseQtyPerPurchaseUnit: "500",
+      purchasePriceRwf: "1500", unitCostRwf: "3", lowStockThreshold: "250", currentStock: "5000"
+    });
+    expect(updatedValues).not.toHaveProperty("currentStock");
+  });
+
+  it("recomputes cost from the stored base quantity on a price-only edit", async () => {
+    const row = {
+      id: 4, name: "Tocco", currentStock: "9", baseUnit: "fraction", purchaseUnitType: "packet",
+      baseQtyPerPurchaseUnit: "0.1", purchasePriceRwf: "2000", unitCostRwf: "20000", lowStockThreshold: null
+    };
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [row] }) }),
+      update: () => ({ set: (values: Record<string, unknown>) => ({ where: () => ({ returning: async () => [{ ...row, ...values }] }) }) })
+    } as never;
+    await expect(updateIngredient(db, 4, { purchasePriceRwf: "2500" })).resolves.toMatchObject({ unitCostRwf: "25000", currentStock: "9" });
+  });
+});
+
+describe("deleteIngredient", () => {
+  it("refuses to delete an ingredient with stock history", async () => {
+    const db = {
+      select: () => ({ from: (table: unknown) => ({ where: async () => table === stockMovements ? [{ id: 1 }] : [] }) })
+    } as never;
+    await expect(deleteIngredient(db, 1)).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
+  });
+
+  it("deletes an ingredient with no dependent rows", async () => {
+    let deleted = 0;
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [] }) }),
+      delete: () => ({ where: () => ({ returning: async () => { deleted += 1; return [{ id: 1 }]; } }) })
+    } as never;
+    await expect(deleteIngredient(db, 1)).resolves.toEqual({ id: 1 });
+    expect(deleted).toBe(1);
   });
 });
