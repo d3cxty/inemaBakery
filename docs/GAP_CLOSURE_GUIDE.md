@@ -147,11 +147,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q7** (how the first admin and later users are created). Unblocked steps:
 
-- [ ] **Step 1: Write failing supertest tests** in `apps/api/tests/auth.test.ts`: valid `078...` login returns 200 and a session; `+25078...` form returns 200 for the same user; wrong PIN returns 401; inactive user returns 403; malformed phone returns 400; no session on `GET /auth/me` returns 401. Assert no `pin_hash` in any response.
-- [ ] **Step 2: Run the auth tests; confirm they fail.**
-- [ ] **Step 3: Implement `normalizePhone`, `hashPin`, `verifyPin`, `login` with a hash from `node:crypto` `scrypt` (salted), and signed httpOnly session cookies.** Rate-limit by normalized phone. Retire `APP_PIN`.
-- [ ] **Step 4: Run the tests; all pass. Run `pnpm check`.**
-- [ ] **Step 5: Commit** `feat(api): phone and hashed PIN authentication`.
+- [x] **Step 1: Write failing supertest tests** in `apps/api/tests/auth.test.ts`: valid `078...` login returns 200 and a session; `+25078...` form returns 200 for the same user; wrong PIN returns 401; inactive user returns 403; malformed phone returns 400; no session on `GET /auth/me` returns 401. Assert no `pin_hash` in any response.
+- [x] **Step 2: Run the auth tests; confirm they fail.**
+- [x] **Step 3: Implement `normalizePhone`, `hashPin`, `verifyPin`, `login` with a hash from `node:crypto` `scrypt` (salted), and signed httpOnly session cookies.** Rate-limit by normalized phone. Retire `APP_PIN`.
+- [x] **Step 4: Run the tests; all pass. Run `pnpm check`.**
+- [x] **Step 5: Commit** `feat(api): phone and hashed PIN authentication`.
 
 ### Task 4: Role guards and response filtering
 
@@ -161,11 +161,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 - Consumes: session token from Task 3.
 - Produces: `requireAuth`, `requireRole(...roles: Role[])`, `stripCostFields(payload, role)`; error codes `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_ERROR`.
 
-- [ ] **Step 1: Write failing supertest tests** covering: every route group returns 401 without a token; a `worker` hitting an admin-only route returns 403; an `alimentation` user receives no `unitCostRwf`, `unit_cost_at_move_rwf`, `totalCostRwf`, `marginPct` or `grossProfit` fields in list/detail/reports responses; duplicates map to 409 `CONFLICT`; unknown ids map to 404 `NOT_FOUND`.
-- [ ] **Step 2: Run the tests; confirm they fail.**
-- [ ] **Step 3: Implement `requireRole` and attach it to admin-only routes; implement `stripCostFields` as a response guard in the services layer (never in routes); extend the central error handler.**
-- [ ] **Step 4: Run the tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): role guards and cost-field filtering`.
+- [x] **Step 1: Write failing supertest tests** covering: every route group returns 401 without a token; a `worker` hitting an admin-only route returns 403; an `alimentation` user receives no `unitCostRwf`, `unit_cost_at_move_rwf`, `totalCostRwf`, `marginPct` or `grossProfit` fields in list/detail/reports responses; duplicates map to 409 `CONFLICT`; unknown ids map to 404 `NOT_FOUND`.
+- [x] **Step 2: Run the tests; confirm they fail.**
+- [x] **Step 3: Implement `requireRole` and attach it to admin-only routes; implement `stripCostFields` as a response guard in the services layer (never in routes); extend the central error handler.**
+- [x] **Step 4: Run the tests and `pnpm check`; all pass.**
+- [x] **Step 5: Commit** `feat(api): role guards and cost-field filtering`.
 
 ---
 

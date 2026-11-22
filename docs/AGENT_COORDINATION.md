@@ -92,3 +92,5 @@ The live app already uses Aiven via `DATABASE_URL` in `apps/api/.env`. Docker is
 
 (date | task | files | pnpm check | defaults | notes)
 2026-11-22 | Task 2 | apps/api/src/db/schema.ts, migration 0002, apps/api/tests/schema.test.ts | lint/typecheck pass; test DB blocked | D4/D5/D7/D8/D10/D11/D12 | TEST_DATABASE_URL unset; localhost fallback removed; Docker and live Aiven migration tests not run; migration test written as skip when test URL is absent.
+2026-11-22 | Task 3 | apps/api/src/services/auth.ts, routes/auth.ts, middleware/auth.ts | pnpm check pass | D6 | No live DB writes; 078/+25078 normalize to 078; scrypt PIN hashing and signed session cookies implemented.
+2026-11-22 | Task 4 | apps/api/src/routes/*, middleware/auth.ts, tests/rbac.test.ts | pnpm check pass | D3 | Worker/alimentation cost-field filtering and role guards implemented; no live DB writes.
