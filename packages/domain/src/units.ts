@@ -1,20 +1,33 @@
 import { Decimal } from "decimal.js";
 
-export type BaseUnit = "g" | "ml" | "pc";
+export type BaseUnit = "gram" | "piece" | "fraction" | "flat";
 export type PurchaseUnitType = "kg" | "g" | "sack" | "packet" | "litre" | "ml" | "piece" | "tray";
-export type InputUnit = "g" | "kg" | "ml" | "l" | "pc";
+export type InputUnit = BaseUnit | "kg" | "g" | "ml" | "l" | "pc";
 
-export function resolvePurchaseUnit(type: PurchaseUnitType, opts?: { size?: Decimal.Value; packetBase?: BaseUnit }) {
-  if (type === "kg") return { baseUnit: "g" as const, baseQtyPerPurchaseUnit: new Decimal(1000) };
-  if (type === "g") return { baseUnit: "g" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
-  if (type === "litre") return { baseUnit: "ml" as const, baseQtyPerPurchaseUnit: new Decimal(1000) };
-  if (type === "ml") return { baseUnit: "ml" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
-  if (type === "piece") return { baseUnit: "pc" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
+export function resolvePurchaseUnit(
+  type: PurchaseUnitType,
+  opts?: { size?: Decimal.Value; packetBase?: BaseUnit; packetShare?: Decimal.Value }
+) {
+  if (type === "kg") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1000) };
+  if (type === "g") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
+  if (type === "piece") return { baseUnit: "piece" as const, baseQtyPerPurchaseUnit: new Decimal(1) };
+  if (type === "litre" || type === "ml") throw new Error("ml and l have no supported stored base unit");
+
+  if (type === "packet") {
+    if (!opts?.packetBase) throw new Error("packetBase is required");
+    if (opts.packetShare !== undefined) {
+      const share = new Decimal(opts.packetShare);
+      if (share.lte(0)) throw new Error("packetShare must be greater than zero");
+      return { baseUnit: opts.packetBase, baseQtyPerPurchaseUnit: share };
+    }
+    if (!opts.size || new Decimal(opts.size).lte(0)) throw new Error("size must be greater than zero");
+    return { baseUnit: opts.packetBase, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
+  }
+
   if (!opts?.size || new Decimal(opts.size).lte(0)) throw new Error("size must be greater than zero");
-  if (type === "packet" && !opts.packetBase) throw new Error("packetBase is required");
-  if (type === "sack") return { baseUnit: "g" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size).times(1000) };
-  if (type === "tray") return { baseUnit: "pc" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
-  return { baseUnit: opts.packetBase as BaseUnit, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
+  if (type === "sack") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size).times(1000) };
+  if (type === "tray") return { baseUnit: "piece" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
+  throw new Error("unsupported purchase unit");
 }
 
 export function unitCost(price: Decimal.Value | null, baseQtyPerPurchaseUnit: Decimal.Value) {
@@ -24,14 +37,19 @@ export function unitCost(price: Decimal.Value | null, baseQtyPerPurchaseUnit: De
 }
 
 export function toBase(qty: Decimal.Value, from: InputUnit, ingredientBase: BaseUnit) {
-  const family = from === "g" || from === "kg" ? "g" : from === "ml" || from === "l" ? "ml" : "pc";
-  if (family !== ingredientBase) throw new Error("unit family mismatch");
-  return new Decimal(qty).times(from === "kg" || from === "l" ? 1000 : 1);
+  const family = from === "g" || from === "kg" ? "gram"
+    : from === "pc" || from === "piece" ? "piece"
+    : from === "fraction" ? "fraction"
+    : from === "flat" ? "flat"
+    : null;
+
+  if (family === null || family !== ingredientBase) throw new Error("unit family mismatch");
+  return new Decimal(qty).times(from === "kg" ? 1000 : 1);
 }
 
 export function fromBaseForDisplay(qtyBase: Decimal.Value, base: BaseUnit) {
   const qty = new Decimal(qtyBase);
-  if (base === "g" && qty.gte(1000)) return { value: qty.dividedBy(1000), unit: "kg" };
-  if (base === "ml" && qty.gte(1000)) return { value: qty.dividedBy(1000), unit: "l" };
+  if (base === "gram" && qty.gte(1000)) return { value: qty.dividedBy(1000), unit: "kg" };
+  if (base === "piece") return { value: qty, unit: "pc" };
   return { value: qty, unit: base };
 }

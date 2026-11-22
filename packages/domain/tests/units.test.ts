@@ -4,11 +4,25 @@ import { fromBaseForDisplay, resolvePurchaseUnit, toBase, unitCost } from "../sr
 
 describe("units", () => {
   it("resolves purchase units", () => {
+    expect(resolvePurchaseUnit("kg")).toEqual({
+      baseUnit: "gram",
+      baseQtyPerPurchaseUnit: new Decimal(1000)
+    });
+    expect(resolvePurchaseUnit("packet", { size: 500, packetBase: "gram" })).toEqual({
+      baseUnit: "gram",
+      baseQtyPerPurchaseUnit: new Decimal(500)
+    });
+    expect(resolvePurchaseUnit("packet", { packetShare: "0.10", packetBase: "fraction" })).toEqual({
+      baseUnit: "fraction",
+      baseQtyPerPurchaseUnit: new Decimal("0.1")
+    });
+    expect(resolvePurchaseUnit("piece")).toEqual({
+      baseUnit: "piece",
+      baseQtyPerPurchaseUnit: new Decimal(1)
+    });
+
     expect(resolvePurchaseUnit("sack", { size: 50 }).baseQtyPerPurchaseUnit.toString()).toBe("50000");
-    expect(resolvePurchaseUnit("kg").baseQtyPerPurchaseUnit.toString()).toBe("1000");
-    expect(resolvePurchaseUnit("litre").baseUnit).toBe("ml");
-    expect(resolvePurchaseUnit("packet", { size: 500, packetBase: "g" }).baseQtyPerPurchaseUnit.toString()).toBe("500");
-    expect(resolvePurchaseUnit("tray", { size: 30 }).baseUnit).toBe("pc");
+    expect(resolvePurchaseUnit("tray", { size: 30 }).baseUnit).toBe("piece");
     expect(() => resolvePurchaseUnit("packet")).toThrow();
   });
   it("calculates precise costs and conversions", () => {
@@ -18,10 +32,13 @@ describe("units", () => {
     expect(unitCost(270, 90)?.toString()).toBe("3");
     expect(unitCost(null, 1000)).toBeNull();
     expect(() => unitCost(100, 0)).toThrow();
-    expect(toBase(4, "kg", "g").toString()).toBe("4000");
-    expect(toBase(2, "l", "ml").toString()).toBe("2000");
-    expect(toBase("0.1", "pc", "pc").eq(new Decimal("0.1"))).toBe(true);
-    expect(() => toBase(1, "kg", "ml")).toThrow("unit family mismatch");
-    expect(fromBaseForDisplay(1000, "g")).toEqual({ value: new Decimal(1), unit: "kg" });
+    expect(toBase("1.5", "kg", "gram").toString()).toBe("1500");
+    expect(toBase("2", "pc", "piece").toString()).toBe("2");
+    expect(toBase("0.1", "fraction", "fraction").toString()).toBe("0.1");
+    expect(toBase("3", "flat", "flat").toString()).toBe("3");
+    expect(() => toBase(1, "kg", "piece")).toThrow("unit family mismatch");
+    expect(() => toBase(1, "kg", "fraction")).toThrow("unit family mismatch");
+    expect(() => toBase(1, "kg", "ml" as never)).toThrow("unit family mismatch");
+    expect(fromBaseForDisplay(1000, "gram")).toEqual({ value: new Decimal(1), unit: "kg" });
   });
 });
