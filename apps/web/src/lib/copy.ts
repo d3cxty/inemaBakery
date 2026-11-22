@@ -252,6 +252,27 @@ export const copy = {
     quantityInvalid: "Enter a quantity greater than zero.",
     stockSaved: "Stock saved",
     negativeStock: "Negative",
-    stockLabel: "Stock"
+    stockLabel: "Stock",
+    purchaseUnit: "Purchase unit",
+    packetContents: "Packet contents",
+    purchaseUnits: {
+      kg: "kg",
+      g: "g",
+      sack: "Sack",
+      packet: "Packet",
+      litre: "Litre",
+      ml: "ml",
+      piece: "Piece",
+      tray: "Tray"
+    },
+    packetBases: {
+      g: "gram",
+      ml: "ml",
+      pc: "piece"
+    },
+    pastCostsUnchanged: "Past stock costs stay unchanged.",
+    enterValidConversion: "Enter a valid size to see the conversion.",
+    unitInvalid: "Enter a valid purchase unit and size.",
+    unitSaved: "Purchase unit saved"
   }
 } as const;

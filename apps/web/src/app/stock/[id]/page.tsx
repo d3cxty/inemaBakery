@@ -1,5 +1,6 @@
 "use client";
 
+import type { BaseUnit, PurchaseUnitType } from "@inema/domain";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Decimal from "decimal.js";
@@ -9,13 +10,11 @@ import { BottomSheet, EmptyState, ErrorState, InputRow, Skeleton, StatusBadge, T
 import { apiFetch } from "../../../lib/api";
 import { copy } from "../../../lib/copy";
 import { formatKigaliDate, formatMoney, formatQuantity, formatUnitCost } from "../../../lib/format";
-import { getMovementLabel, getRestockPrice, getStockActions, type StockAction } from "../../../lib/stock-actions";
+import { getMovementLabel, getRestockPrice, getStockActions, needsPurchaseUnitSize, previewPurchaseUnit, type PacketBase, type StockAction } from "../../../lib/stock-actions";
 
-type BaseUnit = "gram" | "piece" | "fraction" | "flat";
-type PurchaseUnit = "kg" | "g" | "sack" | "packet" | "litre" | "ml" | "piece" | "tray";
 type Ingredient = {
   id: number; name: string; currentStock: string; baseUnit: BaseUnit;
-  purchaseUnitType: PurchaseUnit; baseQtyPerPurchaseUnit: string;
+  purchaseUnitType: PurchaseUnitType; baseQtyPerPurchaseUnit: string;
   purchasePriceRwf?: string | null; unitCostRwf?: string | null; lowStockThreshold?: string | null;
 };
 type Movement = {
@@ -29,15 +28,18 @@ const actionTitles: Record<StockAction, string> = {
   restock: copy.actions.restock,
   adjust: copy.actions.adjust,
   wastage: copy.actions.wastage,
-  price: copy.form.price
+  price: copy.form.price,
+  unit: copy.form.purchaseUnit
 };
 const actionIcons: Record<StockAction, IconName> = {
   rename: "edit",
   restock: "restock",
   adjust: "adjust",
   wastage: "delete",
-  price: "prices"
+  price: "prices",
+  unit: "kg"
 };
+const purchaseUnitTypes: PurchaseUnitType[] = ["kg", "g", "sack", "packet", "litre", "ml", "piece", "tray"];
 
 export default function StockDetailPage() {
   const params = useParams<{ id: string }>();
@@ -54,6 +56,9 @@ export default function StockDetailPage() {
   const [qty, setQty] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
   const [reason, setReason] = useState("");
+  const [unitType, setUnitType] = useState<PurchaseUnitType>("kg");
+  const [unitSize, setUnitSize] = useState("");
+  const [packetBase, setPacketBase] = useState<PacketBase>("g");
 
   const load = useCallback(async () => {
     const [auth, ingredient, history] = await Promise.all([
@@ -75,6 +80,9 @@ export default function StockDetailPage() {
     setQty("");
     setUnitPrice(row?.purchasePriceRwf ?? "");
     setReason(copy.form.stockTakeReason);
+    setUnitType(row?.purchaseUnitType ?? "kg");
+    setUnitSize("");
+    setPacketBase("g");
     setToast("");
     sheet.onOpen();
   };
@@ -94,6 +102,18 @@ export default function StockDetailPage() {
         const updated = await apiFetch<Ingredient>(`/ingredients/${id}/price`, { method: "PATCH", body: JSON.stringify({ purchasePriceRwf: unitPrice }) });
         setRow(updated);
         setToast(copy.form.priceSaved);
+      } else if (action === "unit") {
+        if (!previewPurchaseUnit(unitType, unitSize, packetBase)) throw new Error(copy.form.unitInvalid);
+        const updated = await apiFetch<Ingredient>(`/ingredients/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            purchaseUnitType: unitType,
+            ...(needsPurchaseUnitSize(unitType) ? { size: unitSize } : {}),
+            ...(unitType === "packet" ? { packetBase } : {})
+          })
+        });
+        setRow(updated);
+        setToast(copy.form.unitSaved);
       } else {
         if (!new Decimal(qty).gt(0)) throw new Error(copy.form.quantityInvalid);
         const path = action === "restock" ? "/stock/restock" : action === "adjust" ? "/stock/adjust" : "/stock/wastage";
@@ -119,6 +139,7 @@ export default function StockDetailPage() {
   };
 
   const isAdmin = role === "admin";
+  const unitPreview = action === "unit" ? previewPurchaseUnit(unitType, unitSize, packetBase) : null;
   return (
     <section>
       <PageHeader title={row?.name ?? copy.form.ingredientFallback} back="/stock" />
@@ -135,7 +156,7 @@ export default function StockDetailPage() {
           </div>
         )}
         {isAdmin && row !== null ? (
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
             {getStockActions(role ?? "alimentation").map((item) => (
               <button key={item} type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-mist px-2 text-xs text-ink" onClick={() => openSheet(item)}>
                 <Icon name={actionIcons[item]} size={20} />
@@ -169,6 +190,31 @@ export default function StockDetailPage() {
         <div className="grid gap-3">
           {action === "rename" ? <InputRow label={copy.form.nameLabel}><input className="min-h-12 rounded-xl border border-mist px-3" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></InputRow> : null}
           {action === "price" ? <InputRow label={copy.form.purchasePriceLabel} helper={row?.purchasePriceRwf === null || row?.purchasePriceRwf === undefined ? copy.priceMissing : undefined}><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} /></InputRow> : null}
+          {action === "unit" ? <>
+            <InputRow label={copy.form.purchaseUnit}>
+              <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" aria-label={copy.form.purchaseUnit} value={unitType} onChange={(event) => setUnitType(event.target.value as PurchaseUnitType)}>
+                {purchaseUnitTypes.map((type) => <option key={type} value={type}>{copy.form.purchaseUnits[type]}</option>)}
+              </select>
+            </InputRow>
+            {needsPurchaseUnitSize(unitType) ? (
+              <InputRow label={copy.form.quantityLabel} helper={unitPreview ? `1 ${copy.form.purchaseUnits[unitType]} = ${formatQuantity(unitPreview.baseQtyPerPurchaseUnit, unitPreview.baseUnit)}` : copy.form.enterValidConversion}>
+                <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitSize} onChange={(event) => setUnitSize(event.target.value)} />
+              </InputRow>
+            ) : null}
+            {unitType === "packet" ? (
+              <InputRow label={copy.form.packetContents}>
+                <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" aria-label={copy.form.packetContents} value={packetBase} onChange={(event) => setPacketBase(event.target.value as PacketBase)}>
+                  <option value="g">{copy.form.packetBases.g}</option>
+                  <option value="ml">{copy.form.packetBases.ml}</option>
+                  <option value="pc">{copy.form.packetBases.pc}</option>
+                </select>
+              </InputRow>
+            ) : null}
+            <p className="rounded-xl bg-flour p-3 text-sm">
+              {unitPreview ? `1 ${copy.form.purchaseUnits[unitType]} = ${formatQuantity(unitPreview.baseQtyPerPurchaseUnit, unitPreview.baseUnit)}` : copy.form.enterValidConversion}
+            </p>
+            <p className="text-sm text-ink-muted">{copy.form.pastCostsUnchanged}</p>
+          </> : null}
           {action === "restock" ? <>
             <InputRow label={copy.form.quantityLabel} helper={`1 ${row?.purchaseUnitType ?? ""} = ${formatQuantity(row?.baseQtyPerPurchaseUnit ?? "0", row?.baseUnit ?? "gram")}`}>
               <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} />

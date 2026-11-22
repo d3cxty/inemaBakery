@@ -1,10 +1,17 @@
-import { resolvePurchaseUnit, unitCost } from "@inema/domain";
+import { resolvePurchaseUnit, unitCost, type PurchaseUnitType } from "@inema/domain";
 import { and, eq, ilike, lt, isNull } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
 import { ingredients } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 export class IngredientNotFoundError extends Error {}
+
+export type UpdateIngredientInput = {
+  name?: string;
+  purchaseUnitType?: PurchaseUnitType;
+  size?: string;
+  packetBase?: "g" | "ml" | "pc";
+};
 
 export async function listIngredients(db: Db, search?: string, filter?: "low" | "missing-price") {
   const searchClause = search ? ilike(ingredients.name, `%${search}%`) : undefined;
@@ -42,6 +49,34 @@ export async function renameIngredient(db: Db, id: number, name: string) {
     throw error;
   }
 }
+export async function updateIngredient(db: Db, id: number, input: UpdateIngredientInput) {
+  const ingredient = await getIngredient(db, id);
+  const resolved = input.purchaseUnitType === undefined ? null : resolvePurchaseUnit(input.purchaseUnitType, {
+    size: input.size,
+    packetBase: input.packetBase
+  });
+  const nextCost = resolved ? unitCost(ingredient.purchasePriceRwf, resolved.baseQtyPerPurchaseUnit) : ingredient.unitCostRwf;
+  const values = {
+    ...(input.name === undefined ? {} : { name: input.name }),
+    ...(resolved ? {
+      purchaseUnitType: input.purchaseUnitType as PurchaseUnitType,
+      baseUnit: resolved.baseUnit,
+      baseQtyPerPurchaseUnit: resolved.baseQtyPerPurchaseUnit.toString(),
+      unitCostRwf: nextCost === null || nextCost === undefined ? null : nextCost.toString()
+    } : {}),
+    updatedAt: new Date()
+  };
+  try {
+    const [updated] = await db.update(ingredients).set(values).where(eq(ingredients.id, id)).returning();
+    return updated;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "23505") {
+      throw Object.assign(new Error("Ingredient name already in use"), { code: "CONFLICT", status: 409 });
+    }
+    throw error;
+  }
+}
+
 export async function updateIngredientPrice(db: Db, id: number, price: string) {
   const [ingredient] = await db.select().from(ingredients).where(eq(ingredients.id, id));
   if (!ingredient) throw new IngredientNotFoundError("Ingredient not found");

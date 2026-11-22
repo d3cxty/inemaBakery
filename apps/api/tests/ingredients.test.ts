@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importPrices, renameIngredient } from "../src/services/ingredients.js";
+import { importPrices, renameIngredient, updateIngredient } from "../src/services/ingredients.js";
 
 describe("ingredient price import", () => {
   it("previews matched, changed, and unmatched rows without applying", async () => {
@@ -21,6 +21,28 @@ describe("ingredient price import", () => {
       update: () => ({ set: (values: unknown) => ({ where: () => ({ returning: async () => [{ ...row, ...(values as object) }] }) }) })
     } as never;
     await expect(renameIngredient(db, 1, "New")).resolves.toMatchObject({ name: "New", currentStock: "10", unitCostRwf: "2" });
+  });
+
+  it("recomputes unit cost from the stored price when the purchase unit changes", async () => {
+    const row = {
+      id: 1, name: "Ifarini", currentStock: "5000", baseUnit: "gram", purchaseUnitType: "kg",
+      baseQtyPerPurchaseUnit: "1000", purchasePriceRwf: "1200", unitCostRwf: "1.2"
+    };
+    let updatedValues: Record<string, unknown> = {};
+    const db = {
+      select: () => ({ from: () => ({ where: async () => [row] }) }),
+      update: () => ({ set: (values: Record<string, unknown>) => {
+        updatedValues = values;
+        return { where: () => ({ returning: async () => [{ ...row, ...values }] }) };
+      } })
+    } as never;
+    const result = await updateIngredient(db, 1, { purchaseUnitType: "packet", size: "500", packetBase: "g" });
+    expect(result).toMatchObject({
+      purchaseUnitType: "packet", baseUnit: "gram", baseQtyPerPurchaseUnit: "500",
+      unitCostRwf: "2.4", currentStock: "5000", purchasePriceRwf: "1200"
+    });
+    expect(updatedValues).not.toHaveProperty("currentStock");
+    expect(updatedValues).not.toHaveProperty("purchasePriceRwf");
   });
 
   it("maps a duplicate ingredient name to a conflict", async () => {

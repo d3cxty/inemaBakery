@@ -2,14 +2,32 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole, stripCostFields } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
-import { bulkUpdatePrices, createIngredient, getIngredient, importPrices, listIngredients, renameIngredient, updateIngredientPrice } from "../services/ingredients.js";
+import { bulkUpdatePrices, createIngredient, getIngredient, importPrices, listIngredients, updateIngredient, updateIngredientPrice } from "../services/ingredients.js";
 import type { createDb } from "../db/client.js";
 
 const createSchema = z.object({ body: z.object({
   name: z.string().min(1).max(100), purchaseUnitType: z.enum(["kg", "g", "sack", "packet", "litre", "ml", "piece", "tray"]),
   size: z.string().optional(), packetBase: z.enum(["g", "ml", "pc"]).optional(), purchasePriceRwf: z.string().optional(), startingStock: z.string().optional()
 }), params: z.object({}), query: z.object({}) });
-const renameSchema = z.object({ body: z.object({ name: z.string().min(1).max(100) }), params: z.object({ id: z.coerce.number().int().positive() }), query: z.object({}) });
+const positiveDecimal = /^(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)$/;
+const purchaseUnitTypes = ["kg", "g", "sack", "packet", "litre", "ml", "piece", "tray"] as const;
+const sizedPurchaseUnits = new Set<(typeof purchaseUnitTypes)[number]>(["sack", "packet", "tray"]);
+const renameSchema = z.object({
+  body: z.object({
+    name: z.string().min(1).max(100).optional(),
+    purchaseUnitType: z.enum(purchaseUnitTypes).optional(),
+    size: z.string().regex(positiveDecimal).optional(),
+    packetBase: z.enum(["g", "ml", "pc"]).optional()
+  }).refine((body) => Object.keys(body).length > 0, { message: "At least one ingredient field is required" })
+    .refine((body) => body.purchaseUnitType === undefined || !sizedPurchaseUnits.has(body.purchaseUnitType) || body.size !== undefined, {
+      message: "This purchase unit needs a size", path: ["size"]
+    })
+    .refine((body) => body.purchaseUnitType !== "packet" || body.packetBase !== undefined, {
+      message: "A packet needs its contents unit", path: ["packetBase"]
+    }),
+  params: z.object({ id: z.coerce.number().int().positive() }),
+  query: z.object({})
+});
 const priceSchema = z.object({ body: z.object({ purchasePriceRwf: z.string().regex(/^\d+(\.\d+)?$/) }), params: z.object({ id: z.coerce.number().int().positive() }), query: z.object({}) });
 const listSchema = z.object({ body: z.object({}), params: z.object({}), query: z.object({ search: z.string().optional(), filter: z.enum(["low", "missing-price"]).optional() }) });
 const detailSchema = z.object({ body: z.object({}), params: z.object({ id: z.coerce.number().int().positive() }), query: z.object({}) });
@@ -32,7 +50,7 @@ export function ingredientsRouter(db: ReturnType<typeof createDb>["db"]) {
     try { response.json(await updateIngredientPrice(db, Number(request.params.id), request.body.purchasePriceRwf)); } catch (error) { next(error); }
   });
   router.patch("/:id", requireRole("admin"), validate(renameSchema), async (request, response, next) => {
-    try { response.json(await renameIngredient(db, Number(request.params.id), request.body.name)); } catch (error) { next(error); }
+    try { response.json(await updateIngredient(db, Number(request.params.id), request.body)); } catch (error) { next(error); }
   });
   router.post("/prices/bulk", requireRole("admin"), validate(bulkSchema), async (request, response, next) => {
     try { response.json(await bulkUpdatePrices(db, request.body.rows)); } catch (error) { next(error); }
