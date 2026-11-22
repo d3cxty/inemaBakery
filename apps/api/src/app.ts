@@ -19,6 +19,8 @@ import { reportsRouter } from "./routes/reports.js";
 import { requestsRouter } from "./routes/requests.js";
 import { transfersRouter } from "./routes/transfers.js";
 import { shopRouter } from "./routes/shop.js";
+import { usersRouter } from "./routes/users.js";
+import { auditRouter } from "./routes/audit.js";
 import { dbLogin, type Login } from "./services/auth.js";
 import type { Request } from "express";
 import { randomUUID } from "node:crypto";
@@ -71,6 +73,8 @@ export function createApp(
   app.use("/api/v1/production-requests", requestsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/shop-transfers", transfersRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/shop", shopRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/users", usersRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/audit", auditRouter(database?.db ?? (undefined as never)));
   app.post("/api/v1/_validation-smoke", validate(z.object({
     body: z.object({ value: z.string().min(1) }),
     params: z.object({}),

@@ -14,7 +14,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   response.status(status).json({
     error: {
       code,
-      message: code === "VALIDATION_ERROR" ? error.message : "Internal server error",
+      message: code === "VALIDATION_ERROR" || code === "CONFLICT" || code === "NOT_FOUND" ? error.message : "Internal server error",
       ...(error.details ? { details: error.details } : {})
     }
   });
