@@ -91,3 +91,4 @@ The live app already uses Aiven via `DATABASE_URL` in `apps/api/.env`. Docker is
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
+2026-11-22 | Task 2 | apps/api/src/db/schema.ts, migration 0002, apps/api/tests/schema.test.ts | lint/typecheck pass; test DB blocked | D4/D5/D7/D8/D10/D11/D12 | TEST_DATABASE_URL unset; localhost fallback removed; Docker and live Aiven migration tests not run; migration test written as skip when test URL is absent.

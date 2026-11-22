@@ -4,10 +4,11 @@ import { createDb } from "../src/db/client.js";
 import { describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
 
-const testUrl = process.env.TEST_DATABASE_URL ?? "postgres://inema:inema@localhost:5433/inema_bakery_test";
+const testUrl = process.env.TEST_DATABASE_URL;
 
-describe("Task 2 schema migration", () => {
+describe.skipIf(!testUrl)("Task 2 schema migration", () => {
   it("creates the new workflow schema and preserves append-only stock movements", async () => {
+    if (!testUrl) throw new Error("TEST_DATABASE_URL is required");
     const { db, client } = createDb(testUrl);
 
     await migrate(db, {

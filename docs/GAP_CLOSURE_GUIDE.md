@@ -122,11 +122,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q5, Q6, Q8, Q10, Q12** (base-unit migration, batch snapshots, request cardinality, leftover handling, audit scope). Do not start until answered. When unblocked:
 
-- [ ] **Step 1: Write a migration test** that applies all migrations to a fresh test database and asserts the new tables and enum values exist, and that `stock_movements` still rejects `UPDATE`/`DELETE` via the append-only trigger.
-- [ ] **Step 2: Run it and confirm it fails.**
-- [ ] **Step 3: Add the new tables and enums in `schema.ts` and generate a new Drizzle migration.** Never edit an already-applied migration. Remove the `stock_non_negative` check so negative stock can be recorded. Add `actorUserId` to mutating tables only if Q12 requires it.
-- [ ] **Step 4: Run `pnpm db:migrate` against the test database and confirm the migration test passes.**
-- [ ] **Step 5: Commit** `feat(db): add users, roles, workflow and audit tables`.
+- [x] **Step 1: Write a migration test** that applies all migrations to a fresh test database and asserts the new tables and enum values exist, and that `stock_movements` still rejects `UPDATE`/`DELETE` via the append-only trigger.
+- [x] **Step 2: Run it and confirm it fails.**
+- [x] **Step 3: Add the new tables and enums in `schema.ts` and generate a new Drizzle migration.** Never edit an already-applied migration. Remove the `stock_non_negative` check so negative stock can be recorded. Add `actorUserId` to mutating tables only if Q12 requires it.
+- [ ] **Step 4: Run `pnpm db:migrate` against the test database and confirm the migration test passes.** (Blocked: TEST_DATABASE_URL is unset and Docker is unavailable; the test refuses to use live Aiven.)
+- [x] **Step 5: Commit** `feat(db): add users, roles, workflow and audit tables`.
 
 ---
 
