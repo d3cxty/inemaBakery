@@ -30,6 +30,18 @@ export async function createIngredient(db: Db, input: { name: string; purchaseUn
   }).returning();
   return created;
 }
+export async function renameIngredient(db: Db, id: number, name: string) {
+  await getIngredient(db, id);
+  try {
+    const [updated] = await db.update(ingredients).set({ name, updatedAt: new Date() }).where(eq(ingredients.id, id)).returning();
+    return updated;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "23505") {
+      throw Object.assign(new Error("Ingredient name already in use"), { code: "CONFLICT" });
+    }
+    throw error;
+  }
+}
 export async function updateIngredientPrice(db: Db, id: number, price: string) {
   const [ingredient] = await db.select().from(ingredients).where(eq(ingredients.id, id));
   if (!ingredient) throw new IngredientNotFoundError("Ingredient not found");
