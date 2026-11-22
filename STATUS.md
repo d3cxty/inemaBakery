@@ -110,3 +110,4 @@ All UI work follows `docs/UI_OVERHAUL_GUIDE.md`; behavior follows `docs/ORIGINAL
 2026-11-22 | Copilot | Task 3 | Added phone normalization, scrypt PIN hashing, active-user login and signed httpOnly sessions; applied D6. Retired APP_PIN. No live DB writes.
 2026-11-22 | Copilot | Task 4 | Added role guards, 401/403 filtering and worker/alimentation cost-field stripping; applied D3. No live DB writes.
 2026-11-22 | Copilot | Task 5 | Added weighted-average/latest/manual restock valuation, frozen movement cost snapshots and warn-only wastage/adjustment behavior; applied D2. DB integration is blocked without TEST_DATABASE_URL; no live DB writes.
+2026-11-22 | Copilot | Task 6 | Added canonical products/tier routes and recipe cost preview with unit conversion and missing-price completeness; applied D12/D13. DB integration is blocked without TEST_DATABASE_URL; no live DB writes.

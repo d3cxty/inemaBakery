@@ -203,11 +203,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q5, Q6** (tier labels/history model, batch snapshots). Section 3 prices are already resolved as authoritative. Unblocked steps:
 
-- [ ] **Step 1: Write failing supertest tests** for the 6 products and their tiers from `ORIGINAL_PLAN.md` section 3; recipe items posted in `kg`/`g`/`pc` stored as gram/piece; a `worker` getting 403 on tier updates; a missing price producing `complete:false` and `missingIngredientIds`, never cost `0`; `scale=2` doubling quantities but not overhead.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement services and thin routes; convert item input units with `toBase`; recompute all costs from lines and overhead.**
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): products tiers and live recipe cost preview`.
+- [x] **Step 1: Write failing supertest tests** for the 6 products and their tiers from `ORIGINAL_PLAN.md` section 3; recipe items posted in `kg`/`g`/`pc` stored as gram/piece; a `worker` getting 403 on tier updates; a missing price producing `complete:false` and `missingIngredientIds`, never cost `0`; `scale=2` doubling quantities but not overhead.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement services and thin routes; convert item input units with `toBase`; recompute all costs from lines and overhead.**
+- [x] **Step 4: Run unit tests and `pnpm check`; DB integration remains blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(api): products tiers and live recipe cost preview`.
 
 ---
 
