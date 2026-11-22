@@ -2,7 +2,7 @@ import { batchCost } from "@inema/domain";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import type { createDb } from "../db/client.js";
-import { ingredients, productionBatchItems, productionBatchOutputs, productionBatches, recipeItems, recipes, stockMovements } from "../db/schema.js";
+import { ingredients, productTiers, productionBatchItems, productionBatchOutputs, productionBatches, recipeItems, recipes, stockMovements } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 export type BatchMode = "default" | "inline_override" | "custom" | "reverse_calculator";
@@ -100,7 +100,22 @@ export async function getProductionBatch(db: Db, batchId: number) {
     db.select().from(productionBatchItems).where(eq(productionBatchItems.batchId, batchId)),
     db.select().from(productionBatchOutputs).where(eq(productionBatchOutputs.batchId, batchId))
   ]);
-  return { ...batch, items, outputs };
+  const ingredientIds = [...new Set(items.map((item) => item.ingredientId))];
+  const tierIds = [...new Set(outputs.map((output) => output.tierId))];
+  const [ingredientRows, tierRows] = await Promise.all([
+    ingredientIds.length ? db.select().from(ingredients).where(inArray(ingredients.id, ingredientIds)) : Promise.resolve([]),
+    tierIds.length ? db.select().from(productTiers).where(inArray(productTiers.id, tierIds)) : Promise.resolve([])
+  ]);
+  const ingredientById = new Map(ingredientRows.map((row) => [row.id, row]));
+  const tierById = new Map(tierRows.map((row) => [row.id, row]));
+  return {
+    ...batch,
+    items: items.map((item) => {
+      const ingredient = ingredientById.get(item.ingredientId);
+      return { ...item, name: ingredient?.name ?? "Unknown ingredient", baseUnit: ingredient?.baseUnit ?? "gram" };
+    }),
+    outputs: outputs.map((output) => ({ ...output, label: tierById.get(output.tierId)?.label ?? "Unknown tier" }))
+  };
 }
 
 export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode }) {

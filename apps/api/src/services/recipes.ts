@@ -52,7 +52,14 @@ export async function getRecipeCostPreview(db: Db, id: number, scale = 1) {
   const recipe = await getRecipe(db, id);
   const ingredientRows = await Promise.all(recipe.items.map(async (item) => {
     const [ingredient] = await db.select().from(ingredients).where(eq(ingredients.id, item.ingredientId));
-    return { ingredientId: item.ingredientId, qtyBase: item.qtyBase, unitCost: ingredient?.unitCostRwf ?? null, overrideUnitCost: item.overrideUnitCostRwf };
+    return {
+      ingredientId: item.ingredientId,
+      name: ingredient?.name ?? "Unknown ingredient",
+      baseUnit: ingredient?.baseUnit ?? "gram",
+      qtyBase: item.qtyBase,
+      unitCost: ingredient?.unitCostRwf ?? null,
+      overrideUnitCost: item.overrideUnitCostRwf
+    };
   }));
   if (!Number.isFinite(scale) || scale <= 0) throw Object.assign(new Error("Scale must be greater than zero"), { code: "VALIDATION_ERROR", status: 400 });
   const scaledRows = ingredientRows.map((row) => ({ ...row, qtyBase: new Decimal(row.qtyBase).times(scale).toString() }));
@@ -60,7 +67,7 @@ export async function getRecipeCostPreview(db: Db, id: number, scale = 1) {
   const lines = scaledRows.map((row) => {
     const unitCost = row.overrideUnitCost ? new Decimal(row.overrideUnitCost) : row.unitCost ? new Decimal(row.unitCost) : null;
     const lineCost = unitCost === null ? null : new Decimal(row.qtyBase).times(unitCost);
-    return { ingredientId: row.ingredientId, qtyBase: row.qtyBase, unitCost: unitCost?.toString() ?? null, lineCost: lineCost?.toString() ?? null };
+    return { ingredientId: row.ingredientId, name: row.name, baseUnit: row.baseUnit, qtyBase: row.qtyBase, unitCost: unitCost?.toString() ?? null, lineCost: lineCost?.toString() ?? null };
   });
   const perTier = recipe.yields.map((yieldRow) => {
     const units = new Decimal(yieldRow.units).times(scale);
@@ -68,6 +75,7 @@ export async function getRecipeCostPreview(db: Db, id: number, scale = 1) {
     return { tierId: yieldRow.tierId, units: units.toString(), perUnit };
   });
   return {
+    recipeName: recipe.name,
     lines,
     ingredientCost: cost.ingredientCost.toString(),
     overhead: new Decimal(recipe.overheadCostRwf).toString(),

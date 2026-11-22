@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client.js";
 import { ingredients, productionBatchItems, productionBatches, products, recipeItems, recipes, stockMovements } from "../src/db/schema.js";
-import { InsufficientStockError, resolveBatchLines } from "../src/services/production.js";
+import { getProductionBatch, InsufficientStockError, resolveBatchLines } from "../src/services/production.js";
 
 describe("Task 7 production modes", () => {
   it("exposes structured insufficient-stock details", () => {
@@ -27,6 +27,31 @@ describe("Task 7 production modes", () => {
       lines: [{ ingredientId: 2, qtyBase: "25", overrideUnitCostRwf: null }]
     });
     expect(custom).toEqual([{ ingredientId: 2, qtyBase: "25", overrideUnitCostRwf: null, note: null }]);
+  });
+
+  it("includes ingredient names and base units in batch detail lines", async () => {
+    let selectIndex = 0;
+    const db = {
+      select: () => {
+        selectIndex += 1;
+        const current = selectIndex;
+        return {
+          from: () => ({
+            where: async () => {
+              if (current === 1) return [{ id: 3, batchDate: "2026-11-22", mode: "default", totalProductionCostRwf: "1000", costComplete: true }];
+              if (current === 2) return [{ ingredientId: 42, qtyBase: "70", lineCostRwfSnapshot: "300" }];
+              if (current === 3) return [{ tierId: 11, units: 13 }];
+              if (current === 4) return [{ id: 42, name: "Amagi", baseUnit: "piece" }];
+              return [{ id: 11, label: "Standard" }];
+            }
+          })
+        };
+      }
+    } as never;
+
+    const batch = await getProductionBatch(db, 3);
+    expect(batch.items[0]).toMatchObject({ ingredientId: 42, name: "Amagi", baseUnit: "piece", qtyBase: "70" });
+    expect(batch.outputs[0]).toMatchObject({ tierId: 11, label: "Standard" });
   });
 
   it("reverse-calculates target scale while keeping overhead separate", () => {

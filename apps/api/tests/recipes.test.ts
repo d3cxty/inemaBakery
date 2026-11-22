@@ -81,6 +81,30 @@ describe("recipe service", () => {
     });
   });
 
+  it("returns ingredient names and base units with cost lines", async () => {
+    let selectIndex = 0;
+    const db = {
+      select: () => {
+        selectIndex += 1;
+        const current = selectIndex;
+        return {
+          from: () => ({
+            where: async () => {
+              if (current === 1) return [{ id: 9, productId: 1, name: "Sandwich", overheadCostRwf: "500", baseRecipeUnits: 10 }];
+              if (current === 2) return [{ ingredientId: 42, qtyBase: "70", overrideUnitCostRwf: null }];
+              if (current === 3) return [{ tierId: 1, units: 10 }];
+              return [{ id: 42, name: "Amagi", baseUnit: "piece", unitCostRwf: "60" }];
+            }
+          })
+        };
+      }
+    } as never;
+
+    const preview = await getRecipeCostPreview(db, 9);
+    expect(preview.lines[0]).toMatchObject({ ingredientId: 42, name: "Amagi", baseUnit: "piece", qtyBase: "70" });
+    expect(preview.recipeName).toBe("Sandwich");
+  });
+
   it("rejects worker tier updates", async () => {
     const user = { id: 1, phone: "0788123456", role: "worker" as const, active: true };
     const app = createApp("http://localhost:3000", {
