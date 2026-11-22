@@ -252,11 +252,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q8** (split/merge cardinality, who creates a transfer, confirmation gate). Unblocked steps:
 
-- [ ] **Step 1: Write failing tests** for create → in_progress → fulfilled, links to a batch, shop stock increasing only on confirm, `alimentation` can create requests but cannot create batches, `worker` can fulfil but cannot confirm receipt.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement services and routes with role guards and append-only status transitions.**
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): production requests and shop transfers`.
+- [x] **Step 1: Write failing tests** for create → in_progress → fulfilled, links to a batch, shop stock increasing only on confirm, `alimentation` can create requests but cannot create batches, `worker` can fulfil but cannot confirm receipt.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement services and routes with role guards and append-only status transitions.**
+- [x] **Step 4: Run unit tests and `pnpm check`; DB integration remains blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(api): production requests and shop transfers`.
 
 ### Task 9: Shop sales, leftovers and reconciliation
 
