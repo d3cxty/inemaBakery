@@ -38,6 +38,20 @@ export const copy = {
     audit: "Audit",
     users: "Users"
   },
+  home: {
+    recordSales: "Record sales",
+    logBatch: "Log a batch",
+    sendRequest: "Send request",
+    restock: "Restock",
+    shopStock: "Shop stock",
+    lowStock: "Low stock",
+    lowStockHint: "Check levels",
+    priceMissing: "Price missing",
+    priceMissingHint: "Update prices",
+    grossProfit: "Today's gross profit",
+    revenue: "Revenue",
+    cost: "Cost"
+  },
   actions: {
     add: "Add",
     save: "Save",

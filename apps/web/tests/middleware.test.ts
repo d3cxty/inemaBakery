@@ -60,6 +60,26 @@ describe("auth middleware", () => {
     expect(response.headers.get("location")).toBe("http://localhost:3000/");
   });
 
+  it("redirects a confirmed worker away from bulk prices", async () => {
+    vi.stubEnv("API_URL", "http://api.test");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(meResponse("worker")));
+
+    const response = await middleware(requestFor("/stock/prices", SIGNED_COOKIE));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost:3000/");
+  });
+
+  it("lets the old /sales page redirect itself for a signed-in user", async () => {
+    vi.stubEnv("API_URL", "http://api.test");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(meResponse("admin")));
+
+    const response = await middleware(requestFor("/sales", SIGNED_COOKIE));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("does not call the API for the login page", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
