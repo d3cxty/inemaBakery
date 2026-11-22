@@ -1,0 +1,74 @@
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { deleteBatch, getProductionBatch, logBatch, updateBatchDate } from "../src/services/production.js";
+
+vi.mock("../src/services/production.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/services/production.js")>(),
+  getProductionBatch: vi.fn(async () => ({ id: 7, profitRwf: "475", totalProductionCostRwf: "1000" })),
+  logBatch: vi.fn(async () => ({ batchId: 8, warnings: [] })),
+  previewBatch: vi.fn(async () => ({ warnings: [], totalCost: "1000" })),
+  updateBatchDate: vi.fn(async () => ({ id: 7 })),
+  deleteBatch: vi.fn(async () => ({ id: 7 }))
+}));
+
+function appFor(role: "admin" | "worker" | "alimentation") {
+  const user = { id: 1, phone: "0788123456", role, active: true };
+  return createApp("http://localhost:3000", {
+    sessionSecret: "test-session-secret-that-is-at-least-32-chars",
+    production: false,
+    login: async () => ({ token: JSON.stringify(user), user })
+  });
+}
+
+async function agentFor(role: "admin" | "worker" | "alimentation") {
+  const agent = request.agent(appFor(role));
+  await agent.post("/api/v1/auth/login").send({ phone: "0788123456", pin: "2468" });
+  return agent;
+}
+
+describe("two-path batch routes", () => {
+  beforeEach(() => {
+    vi.mocked(logBatch).mockClear();
+    vi.mocked(updateBatchDate).mockClear();
+    vi.mocked(deleteBatch).mockClear();
+  });
+
+  it("accepts a source batch payload with added lines", async () => {
+    const payload = { sourceBatchId: 7, lines: [{ ingredientId: 2, qtyBase: "25" }], salePriceRwf: "120" };
+    const response = await (await agentFor("admin")).post("/api/v1/production").send(payload);
+    expect(response.status).toBe(201);
+    expect(vi.mocked(logBatch).mock.calls[0]?.[1]).toMatchObject(payload);
+  });
+
+  it("rejects incomplete scratch batches and unknown roles", async () => {
+    const agent = await agentFor("admin");
+    expect((await agent.post("/api/v1/production").send({ productId: 1 })).status).toBe(400);
+    expect((await request(appFor("admin")).post("/api/v1/production").send({ sourceBatchId: 7 })).status).toBe(401);
+    expect((await (await agentFor("alimentation")).post("/api/v1/production").send({ sourceBatchId: 7 })).status).toBe(403);
+  });
+
+  it("lets admin and worker edit only the batch date", async () => {
+    expect((await (await agentFor("admin")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" })).status).toBe(200);
+    expect((await (await agentFor("worker")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" })).status).toBe(200);
+    expect((await (await agentFor("admin")).patch("/api/v1/production/7").send({ totalProductionCostRwf: "1" })).status).toBe(400);
+    expect((await (await agentFor("alimentation")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" })).status).toBe(403);
+    expect((await request(appFor("admin")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" })).status).toBe(401);
+  });
+
+  it("guards batch deletion by role and conflict", async () => {
+    expect((await (await agentFor("admin")).delete("/api/v1/production/7")).status).toBe(200);
+    expect((await (await agentFor("worker")).delete("/api/v1/production/7")).status).toBe(403);
+    vi.mocked(deleteBatch).mockRejectedValueOnce(Object.assign(new Error("Batch has transfers"), { code: "CONFLICT", status: 409 }));
+    expect((await (await agentFor("admin")).delete("/api/v1/production/7")).status).toBe(409);
+    expect((await request(appFor("admin")).delete("/api/v1/production/7")).status).toBe(401);
+  });
+
+  it("hides batch profit from workers", async () => {
+    const admin = await (await agentFor("admin")).get("/api/v1/production/7");
+    const worker = await (await agentFor("worker")).get("/api/v1/production/7");
+    expect(admin.body.profitRwf).toBe("475");
+    expect(worker.body).not.toHaveProperty("profitRwf");
+    expect(vi.mocked(getProductionBatch).mock.calls).toHaveLength(2);
+  });
+});

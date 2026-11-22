@@ -77,11 +77,11 @@
 - Consumes: `batchProfit`, `ingredientWriteSchema` types where useful.
 - Produces: `logBatch(db, input)` accepts `sourceBatchId?`, `productId?`, `overheadCostRwf?`, `saleTierId?`, `salePriceRwf?`, `lines?`, `outputs?`, `saveAsTemplate?`; `previewBatch` accepts the same; batch detail returns `profitRwf`, `salePriceRwf`, `saleUnits`, `saleTierLabel`. New `PATCH /production/:id` edits only `batchDate`; `DELETE /production/:id` is guarded.
 
-- [ ] **Step 1: Write failing tests** for copying a batch with extra lines, scratch batch with template, frozen profit after tier price change, preview warnings on low stock, and guarded delete.
-- [ ] **Step 2: Run `pnpm --filter @inema/api test -- production*.test.ts`; verify failures.**
-- [ ] **Step 3: Implement source-batch line copy, scratch path, nullable recipe, template creation, profit snapshots and guarded update/delete.**
-- [ ] **Step 4: Run API tests, lint, typecheck; all pass.**
-- [ ] **Step 5: Commit `feat(api): add two-path batches with frozen profit and guarded CRUD`.**
+- [x] **Step 1: Write failing tests** for copying a batch with extra lines, scratch batch with template, frozen profit after tier price change, preview warnings on low stock, and guarded delete.
+- [x] **Step 2: Run `pnpm --filter @inema/api test -- production*.test.ts`; verify failures.**
+- [x] **Step 3: Implement source-batch line copy, scratch path, nullable recipe, template creation, profit snapshots and guarded update/delete.**
+- [x] **Step 4: Run API tests, lint, typecheck; all pass.**
+- [x] **Step 5: Commit `feat(api): add two-path batches with frozen profit and guarded CRUD`.**
 
 ### Task 4: Product/tier CRUD and authentication message
 
