@@ -349,11 +349,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **Files:** `apps/web/src/app/manifest.ts`, `apps/web/src/app/layout.tsx`, `apps/web/public/`, client registration
 
-- [ ] **Step 1: Write a failing test** asserting manifest `name=INEMA BAKERY`, `short_name=INEMA`, 192px and 512px maskable PNG icons, and a registered service worker that caches only the app shell.
-- [ ] **Step 2: Run it; confirm it fails.**
-- [ ] **Step 3: Add icons, metadata, viewport/theme tokens, service worker and registration.**
-- [ ] **Step 4: Run test and `pnpm check`; confirm all asset URLs return 200.**
-- [ ] **Step 5: Commit** `feat(web): installable PWA metadata and icons`.
+- [x] **Step 1: Write a failing test** asserting manifest `name=INEMA BAKERY`, `short_name=INEMA`, 192px and 512px maskable PNG icons, and a registered service worker that caches only the app shell.
+- [x] **Step 2: Run it; confirm it fails.**
+- [x] **Step 3: Add icons, metadata, viewport/theme tokens, service worker and registration.**
+- [x] **Step 4: Run test and `pnpm check`; confirm all asset URLs return 200.**
+- [x] **Step 5: Commit** `feat(web): installable PWA metadata and icons`.
 
 ---
 
