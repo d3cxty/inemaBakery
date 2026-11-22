@@ -127,6 +127,34 @@ blank pages, but several controls are decorative and the home stats are admin-on
 6. **No visual verification has been done.** I did not run the app or check 360px
    and 1024px. Task 16 must do the real layout check, not just file presence.
 
+## BLOCKER — migration 0002 cannot apply (found 2026-11-22 while starting servers for owner)
+
+`pnpm db:migrate` on the app's Aiven database fails. drizzle-kit hides the error;
+I replayed the SQL statement-by-statement in a rolled-back transaction:
+
+```
+FAILED statement 42/68:
+ALTER TABLE "settings" ADD CONSTRAINT "settings_actor_user_id_users_id_fk"
+FOREIGN KEY ("actor_user_id") REFERENCES "public"."users"("id") ...
+ERROR: column "actor_user_id" referenced in foreign key constraint does not exist
+```
+
+Root cause: `apps/api/src/db/migrations/0002_legal_shard.sql` adds `actor_user_id`
+to every table **except `settings`**, but `apps/api/src/db/schema.ts:168` declares
+`settings.actorUserId`. Add this statement before the `settings` FK line and
+regenerate/verify the migration:
+
+```
+ALTER TABLE "settings" ADD COLUMN "actor_user_id" integer;--> statement-breakpoint
+```
+
+Also found: the live Aiven DB still had only migrations 0000/0001 applied (no
+`users` table), and `apps/api/.env` had no `SEED_ADMIN_PHONE` / `SEED_ADMIN_PIN`,
+so nobody could log in. A demo admin was seeded locally for manual checking.
+
+**Do not close Task 16 until the migration file itself is fixed** — a fresh
+database must be able to run `pnpm db:migrate` from zero successfully.
+
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
