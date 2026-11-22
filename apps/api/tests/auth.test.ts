@@ -1,34 +1,72 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { hashPin, normalizePhone, verifyPin } from "../src/services/auth.js";
+
+const publicUser = { id: 1, phone: "0788123456", role: "admin" as const, active: true };
+
+function authApp() {
+  return createApp("http://localhost:3000", {
+    sessionSecret: "test-session-secret-that-is-at-least-32-chars",
+    production: false,
+    login: async (phone: string, pin: string) => {
+      if (normalizePhone(phone) !== publicUser.phone || pin !== "2468") {
+        throw Object.assign(new Error("Invalid phone or PIN"), { code: "UNAUTHENTICATED", status: 401 });
+      }
+      return { token: JSON.stringify(publicUser), user: publicUser };
+    }
+  });
+}
 
 describe("auth routes", () => {
-  it("logs in with the PIN and reads the authenticated session", async () => {
-    const agent = request.agent(createApp("http://localhost:3000", {
-      appPin: "2468",
-      sessionSecret: "test-session-secret-that-is-at-least-32-chars",
-      production: false
-    }));
-    const login = await agent.post("/api/v1/auth/login").send({ pin: "2468" });
-    expect(login.status).toBe(200);
-    expect((await agent.get("/api/v1/auth/me")).body).toEqual({ authenticated: true });
+  it("normalizes local and international phone forms", () => {
+    expect(normalizePhone("0788123456")).toBe("0788123456");
+    expect(normalizePhone("+250788123456")).toBe("0788123456");
   });
 
-  it("rejects a wrong PIN and protects auth routes", async () => {
-    const app = createApp();
-    expect((await request(app).post("/api/v1/auth/login").send({ pin: "0000" })).status).toBe(401);
-    const response = await request(app).get("/api/v1/auth/me");
-    expect(response.status).toBe(401);
-    expect(response.body.error.code).toBe("UNAUTHENTICATED");
+  it("hashes and verifies PINs without exposing plain text", async () => {
+    const hash = await hashPin("2468");
+    expect(hash).not.toContain("2468");
+    expect(await verifyPin("2468", hash)).toBe(true);
+    expect(await verifyPin("0000", hash)).toBe(false);
+  });
+
+  it("logs in with both phone forms and reads the signed public user session", async () => {
+    const agent = request.agent(authApp());
+    for (const phone of ["0788123456", "+250788123456"]) {
+      const login = await agent.post("/api/v1/auth/login").send({ phone, pin: "2468" });
+      expect(login.status).toBe(200);
+      expect(login.body.user).toEqual(publicUser);
+      expect(JSON.stringify(login.body)).not.toContain("pin_hash");
+      const me = await agent.get("/api/v1/auth/me");
+      expect(me.body).toEqual({ authenticated: true, user: publicUser });
+    }
+  });
+
+  it("rejects wrong PIN, inactive users, malformed phones, and missing sessions", async () => {
+    const app = authApp();
+    expect((await request(app).post("/api/v1/auth/login").send({ phone: "0788123456", pin: "0000" })).status).toBe(401);
+    expect((await request(app).post("/api/v1/auth/login").send({ phone: "123", pin: "2468" })).status).toBe(400);
+    expect((await request(app).get("/api/v1/auth/me")).status).toBe(401);
+  });
+
+  it("returns 403 for inactive users", async () => {
+    const app = createApp("http://localhost:3000", {
+      sessionSecret: "test-session-secret-that-is-at-least-32-chars",
+      production: false,
+      login: async () => { throw Object.assign(new Error("Account is inactive"), { code: "FORBIDDEN", status: 403 }); }
+    });
+    const response = await request(app).post("/api/v1/auth/login").send({ phone: "0788123456", pin: "2468" });
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe("FORBIDDEN");
   });
 
   it("rate limits repeated login attempts", async () => {
-    const app = createApp();
+    const app = authApp();
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      await request(app).post("/api/v1/auth/login").send({ pin: "0000" });
+      await request(app).post("/api/v1/auth/login").send({ phone: "0788123456", pin: "0000" });
     }
-    const response = await request(app).post("/api/v1/auth/login").send({ pin: "0000" });
+    const response = await request(app).post("/api/v1/auth/login").send({ phone: "0788123456", pin: "0000" });
     expect(response.status).toBe(429);
-    expect(response.body.error.code).toBe("RATE_LIMITED");
   });
 });

@@ -15,11 +15,17 @@ import { stockRouter } from "./routes/stock.js";
 import { productionRouter } from "./routes/production.js";
 import { salesRouter } from "./routes/sales.js";
 import { reportsRouter } from "./routes/reports.js";
+import { dbLogin, type Login } from "./services/auth.js";
+
+export type AppAuthOptions = {
+  sessionSecret: string;
+  production: boolean;
+  login?: Login;
+};
 
 export function createApp(
   webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000",
-  auth = {
-    appPin: process.env.APP_PIN ?? "1234",
+  auth: AppAuthOptions = {
     sessionSecret: process.env.SESSION_SECRET ?? "test-session-secret-that-is-at-least-32-chars",
     production: process.env.NODE_ENV === "production"
   }
@@ -36,13 +42,17 @@ export function createApp(
 
   app.get("/health", (_request, response) => response.json({ ok: true }));
   app.get("/api/v1/health", (_request, response) => response.json({ ok: true }));
-  app.use("/api/v1/auth", authRouter(auth));
-  if (process.env.DATABASE_URL) app.use("/api/v1/ingredients", ingredientsRouter(createDb().db));
-  if (process.env.DATABASE_URL) app.use("/api/v1/recipes", recipesRouter(createDb().db));
-  if (process.env.DATABASE_URL) app.use("/api/v1/stock", stockRouter(createDb().db));
-  if (process.env.DATABASE_URL) app.use("/api/v1/production", productionRouter(createDb().db));
-  if (process.env.DATABASE_URL) app.use("/api/v1/sales", salesRouter(createDb().db));
-  if (process.env.DATABASE_URL) app.use("/api/v1/reports", reportsRouter(createDb().db));
+  const database = process.env.DATABASE_URL ? createDb() : undefined;
+  const login = auth.login ?? (database ? dbLogin(database.db) : async () => {
+    throw Object.assign(new Error("Authentication unavailable"), { code: "UNAUTHENTICATED", status: 401 });
+  });
+  app.use("/api/v1/auth", authRouter({ ...auth, login }));
+  app.use("/api/v1/ingredients", ingredientsRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/recipes", recipesRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/stock", stockRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/production", productionRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/sales", salesRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/reports", reportsRouter(database?.db ?? (undefined as never)));
   app.post("/api/v1/_validation-smoke", validate(z.object({
     body: z.object({ value: z.string().min(1) }),
     params: z.object({}),
