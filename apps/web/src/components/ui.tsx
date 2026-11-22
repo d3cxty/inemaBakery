@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { formatMoney, formatQuantity } from "../lib/format";
+import type { NameOption } from "../lib/options";
 
 export function BottomSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
   const dialogRef = useRef<HTMLElement>(null);
@@ -30,6 +31,12 @@ export function QtyStepper({ value, onChange }: { value: number; onChange: (valu
   return <div className="flex items-center gap-2"><button className="min-h-12 min-w-12 rounded-xl border border-mist" aria-label="Decrease quantity" onClick={() => onChange(Math.max(0, value - 1))}><Icon name="minus" /></button><span className="min-w-8 text-center font-tabular">{value}</span><button className="min-h-12 min-w-12 rounded-xl border border-mist" aria-label="Increase quantity" onClick={() => onChange(value + 1)}><Icon name="add" /></button></div>;
 }
 export function UnitPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" value={value} onChange={(event) => onChange(event.target.value)}><option value="gram">gram</option><option value="piece">piece</option><option value="fraction">fraction</option><option value="flat">flat</option></select>; }
+export function NameSelect({ value, onChange, options, ariaLabel, placeholder }: { value: string; onChange: (value: string) => void; options: NameOption[]; ariaLabel: string; placeholder?: string }) {
+  return <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" aria-label={ariaLabel} value={value} onChange={(event) => onChange(event.target.value)}>
+    {placeholder ? <option value="">{placeholder}</option> : null}
+    {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+  </select>;
+}
 export function StatusBadge({ status, label }: { status: "ok" | "low" | "missing" | "incomplete" | "pending"; label: string }) {
   const warning = status === "low" || status === "missing" || status === "incomplete";
   const icon = status === "ok" ? "ok" : status === "pending" ? "date" : status === "missing" || status === "incomplete" ? "prices" : "low";

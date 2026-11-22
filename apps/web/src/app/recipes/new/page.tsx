@@ -1,34 +1,140 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { batchCost, type BaseUnit } from "@inema/domain";
 import { PageHeader, StickyActionBar } from "../../../components/app-shell";
+import { EmptyState, ErrorState, InputRow, NameSelect, Skeleton } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
-import { batchCost } from "@inema/domain";
+import { copy } from "../../../lib/copy";
+import { formatMoney } from "../../../lib/format";
+import { toNameOptions } from "../../../lib/options";
+
+type Product = { id: number; name: string };
+type Tier = { id: number; productId?: number; productName?: string; label: string };
+type Ingredient = { id: number; name: string; baseUnit: BaseUnit; unitCostRwf: string | null };
+type Item = { ingredientId: number; baseUnit: BaseUnit; qtyBase: string; unitCost: string };
+
+function quantityLabel(baseUnit: BaseUnit) {
+  return baseUnit === "gram" ? copy.form.quantityGram
+    : baseUnit === "piece" ? copy.form.quantityPiece
+      : baseUnit === "fraction" ? copy.form.quantityFraction
+        : copy.form.quantityFlat;
+}
 
 export default function NewRecipePage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [productId, setProductId] = useState("1");
+  const [productId, setProductId] = useState("");
+  const [tierId, setTierId] = useState("");
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [tiers, setTiers] = useState<Tier[] | null>(null);
+  const [ingredients, setIngredients] = useState<Ingredient[] | null>(null);
+  const [catalogError, setCatalogError] = useState("");
   const [overhead, setOverhead] = useState("0");
   const [error, setError] = useState("");
-  const [items, setItems] = useState<Array<{ ingredientId: number; qtyBase: string; unitCost: string }>>([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [yieldUnits, setYieldUnits] = useState("1");
-  const preview = batchCost(items.map((item) => ({ ingredientId: item.ingredientId, qtyBase: item.qtyBase, unitCost: item.unitCost })), overhead);
+
+  useEffect(() => {
+    Promise.all([
+      apiFetch<Product[]>("/products"),
+      apiFetch<Tier[]>("/products/tiers"),
+      apiFetch<Ingredient[]>("/ingredients")
+    ]).then(([productRows, tierRows, ingredientRows]) => {
+      const usableProducts = productRows.filter((row) => row.id > 0);
+      setProducts(usableProducts);
+      setTiers(tierRows);
+      setIngredients(ingredientRows);
+      const firstProduct = usableProducts[0];
+      if (firstProduct) {
+        setProductId(String(firstProduct.id));
+        const firstTier = tierRows.find((tier) => tier.productId === firstProduct.id || tier.productName === firstProduct.name);
+        if (firstTier) setTierId(String(firstTier.id));
+      }
+    }).catch((reason: unknown) => setCatalogError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
+  }, []);
+
+  const productOptions = toNameOptions(products ?? []);
+  const ingredientOptions = toNameOptions(ingredients ?? []);
+  const selectedProduct = products?.find((row) => row.id === Number(productId));
+  const tierOptions = toNameOptions((tiers ?? []).filter((tier) => tier.productId !== undefined ? tier.productId === Number(productId) : tier.productName === selectedProduct?.name));
+
+  const changeProduct = (value: string) => {
+    setProductId(value);
+    const product = products?.find((row) => row.id === Number(value));
+    const nextTier = (tiers ?? []).find((tier) => tier.productId === Number(value) || tier.productName === product?.name);
+    setTierId(nextTier ? String(nextTier.id) : "");
+  };
+
+  const changeIngredient = (index: number, value: string) => {
+    const ingredient = ingredients?.find((row) => row.id === Number(value));
+    if (!ingredient) return;
+    const next = [...items];
+    next[index] = { ...next[index], ingredientId: ingredient.id, baseUnit: ingredient.baseUnit, unitCost: ingredient.unitCostRwf ?? "" };
+    setItems(next);
+  };
+
+  const addItem = () => {
+    const first = ingredientOptions[0];
+    const ingredient = ingredients?.find((row) => String(row.id) === first?.value);
+    if (!ingredient) return;
+    setItems([...items, { ingredientId: ingredient.id, baseUnit: ingredient.baseUnit, qtyBase: "0", unitCost: ingredient.unitCostRwf ?? "" }]);
+  };
+
+  const preview = batchCost(items.map((item) => ({ ingredientId: item.ingredientId, qtyBase: item.qtyBase, unitCost: item.unitCost || null })), overhead);
+
   const save = async () => {
-    if (new Set(items.map((item) => item.ingredientId)).size !== items.length) {
-      setError("Each ingredient can appear only once in a recipe.");
+    if (!productId || !tierId) {
+      setError(copy.form.chooseTier);
       return;
     }
-    try { await apiFetch("/recipes", { method: "POST", body: JSON.stringify({ name, productId: Number(productId), overheadCostRwf: overhead, items: items.map(({ ingredientId, qtyBase }) => ({ ingredientId, qtyBase })), yields: [{ tierId: Number(productId), units: Number(yieldUnits) }] }) }); router.push("/recipes"); } catch (reason) { setError(reason instanceof Error ? reason.message : "Recipe could not save."); }
+    if (new Set(items.map((item) => item.ingredientId)).size !== items.length) {
+      setError(copy.form.duplicateIngredient);
+      return;
+    }
+    try {
+      await apiFetch("/recipes", { method: "POST", body: JSON.stringify({ name, productId: Number(productId), overheadCostRwf: overhead, items: items.map(({ ingredientId, qtyBase }) => ({ ingredientId, qtyBase })), yields: [{ tierId: Number(tierId), units: Number(yieldUnits) }] }) });
+      router.push("/recipes");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : copy.form.recipeCouldNotSave);
+    }
   };
-  const addItem = () => setItems([...items, { ingredientId: 1, qtyBase: "0", unitCost: "0" }]);
-  return <section><PageHeader title="New recipe" back="/recipes" /><div className="grid gap-4 p-4 md:max-w-2xl md:p-6">
-    <label className="grid gap-2">Recipe name<input className="min-h-12 rounded-xl border border-mist px-3" value={name} onChange={(event) => setName(event.target.value)} /></label>
-    <label className="grid gap-2">Product ID<input className="min-h-12 rounded-xl border border-mist px-3" inputMode="numeric" value={productId} onChange={(event) => setProductId(event.target.value)} /></label>
-    <label className="grid gap-2">Yield per tier<input className="min-h-12 rounded-xl border border-mist px-3" inputMode="numeric" value={yieldUnits} onChange={(event) => setYieldUnits(event.target.value)} /></label>
-    <div className="grid gap-2"><h2 className="font-heading text-xl">Ingredients</h2>{items.map((item, index) => <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-2"><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="numeric" aria-label="Ingredient ID" value={item.ingredientId} onChange={(event) => { const next = [...items]; next[index] = { ...item, ingredientId: Number(event.target.value) }; setItems(next); }} /><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" aria-label="Quantity in base units" value={item.qtyBase} onChange={(event) => { const next = [...items]; next[index] = { ...item, qtyBase: event.target.value }; setItems(next); }} /><button className="min-h-12 min-w-12 text-berry" aria-label="Remove ingredient" onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>×</button></div>)}<button className="min-h-12 rounded-xl border border-mist" onClick={addItem}>Add ingredient</button></div>
-    <label className="grid gap-2">Overhead cost<input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={overhead} onChange={(event) => setOverhead(event.target.value)} /></label>
-    <div className="rounded-xl bg-leaf-soft p-4"><p>Batch cost: RWF {preview.totalCost.toDecimalPlaces(2).toString()}</p>{!preview.complete ? <p className="text-berry">Price missing for one or more ingredients.</p> : null}</div>
-    {error ? <p className="text-berry">{error}</p> : null}</div><StickyActionBar><button className="min-h-12 w-full rounded-xl bg-leaf text-surface" onClick={save}>Save recipe</button></StickyActionBar></section>;
+
+  return (
+    <section>
+      <PageHeader title={copy.form.newRecipe} back="/recipes" />
+      <div className="grid gap-4 p-4 md:max-w-2xl md:p-6">
+        {catalogError ? <ErrorState message={catalogError} /> :
+          products === null || tiers === null || ingredients === null ? <Skeleton className="h-28" /> :
+            <>
+              <label className="grid gap-2">{copy.form.recipeName}<input className="min-h-12 rounded-xl border border-mist px-3" value={name} onChange={(event) => setName(event.target.value)} /></label>
+              {productOptions.length === 0 ? <EmptyState message={copy.form.noProducts} /> :
+                <InputRow label={copy.form.product}><NameSelect ariaLabel={copy.form.product} placeholder={copy.form.chooseProduct} value={productId} onChange={changeProduct} options={productOptions} /></InputRow>}
+              <InputRow label={copy.form.tier}><NameSelect ariaLabel={copy.form.tier} placeholder={copy.form.chooseTier} value={tierId} onChange={setTierId} options={tierOptions} /></InputRow>
+              <InputRow label={copy.form.yieldPerTier}><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="numeric" value={yieldUnits} onChange={(event) => setYieldUnits(event.target.value)} /></InputRow>
+              <div className="grid gap-2">
+                <h2 className="font-heading text-xl">{copy.form.ingredients}</h2>
+                {ingredientOptions.length === 0 ? <EmptyState message={copy.form.noIngredients} /> :
+                  items.map((item, index) => (
+                    <div key={index} className="grid gap-2 rounded-xl border border-mist bg-surface p-3">
+                      <NameSelect ariaLabel={copy.form.chooseIngredient} placeholder={copy.form.chooseIngredient} value={String(item.ingredientId)} onChange={(value) => changeIngredient(index, value)} options={ingredientOptions} />
+                      <label className="grid gap-1 text-sm">
+                        {quantityLabel(item.baseUnit)}
+                        <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" aria-label={quantityLabel(item.baseUnit)} value={item.qtyBase} onChange={(event) => { const next = [...items]; next[index] = { ...item, qtyBase: event.target.value }; setItems(next); }} />
+                      </label>
+                      {item.baseUnit === "gram" ? <p className="text-sm text-ink-muted">{copy.form.gramConversion}</p> : null}
+                      <button type="button" className="min-h-12 min-w-12 text-berry" aria-label={copy.form.removeIngredient} onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}>×</button>
+                    </div>
+                  ))}
+                <button type="button" className="min-h-12 rounded-xl border border-mist" onClick={addItem} disabled={ingredientOptions.length === 0}>{copy.form.addIngredient}</button>
+              </div>
+              <InputRow label={copy.form.overheadCost}><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={overhead} onChange={(event) => setOverhead(event.target.value)} /></InputRow>
+              <div className="rounded-xl bg-leaf-soft p-4"><p>{copy.form.batchCost}: {formatMoney(preview.totalCost)}</p>{!preview.complete ? <p className="text-berry">{copy.form.missingPrices}</p> : null}</div>
+              {error ? <p className="text-berry">{error}</p> : null}
+            </>}
+      </div>
+      <StickyActionBar><button className="min-h-12 w-full rounded-xl bg-leaf text-surface" onClick={() => void save()}>{copy.form.saveRecipe}</button></StickyActionBar>
+    </section>
+  );
 }

@@ -31,7 +31,7 @@ export default function RecipeDetailPage() {
 
   return (
     <section>
-      <PageHeader title={cost?.recipeName ?? "Recipe"} back="/recipes" actions={<Link href={`/recipes/${params.id}/edit`} className="min-h-12 rounded-xl border border-mist px-4 py-3">Edit</Link>} />
+      <PageHeader title={cost?.recipeName ?? "Recipe"} back="/recipes" />
       <div className="grid gap-3 p-4 md:max-w-2xl md:p-6">
         {error ? <ErrorState message={error} /> :
           cost === null ? <Skeleton className="h-24" /> :
