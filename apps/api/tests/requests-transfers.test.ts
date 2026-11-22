@@ -48,6 +48,13 @@ describe("Task 8 production requests and shop transfers", () => {
     const worker = await agentFor("worker");
     expect((await worker.post("/api/v1/shop-transfers").send({ batchId: 0, tierId: 1, unitsSent: 0 })).status).toBe(400);
   });
+
+  it("rejects fulfilling a request without a batch id", async () => {
+    const worker = await agentFor("worker");
+    const response = await worker.patch("/api/v1/production-requests/1").send({ status: "fulfilled" });
+    expect(response.status).toBe(400);
+    expect(response.body.error.details[0].path).toContain("batchId");
+  });
 });
 
 const testUrl = process.env.TEST_DATABASE_URL;
