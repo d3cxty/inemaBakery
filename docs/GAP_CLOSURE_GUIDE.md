@@ -339,11 +339,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 **Interfaces:**
 - Consumes: Tasks 5–11 API routes.
 
-- [ ] **Step 1: Write failing component tests** for: 1-tap batch, inline override does not change saved recipe, reverse calculator preview shows scaled qty and cost, low-stock warning still allows save, transfer does not show as revenue, reports show all six metrics with zero-revenue `N/A`, and sensitive fields are absent for `worker`/`alimentation`.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement screens with bottom sheets, sticky action bars, `inputMode`, loading/empty/error states, `Money`/`Qty` formatting and token-only styling. Load `frontend-design` skill first.**
-- [ ] **Step 4: Run tests and `pnpm check`; verify at 360px and 1024px with no horizontal scroll.**
-- [ ] **Step 5: Commit** `feat(web): role-specific bakery and shop screens`.
+- [x] **Step 1: Write failing component tests** for: 1-tap batch, inline override does not change saved recipe, reverse calculator preview shows scaled qty and cost, low-stock warning still allows save, transfer does not show as revenue, reports show all six metrics with zero-revenue `N/A`, and sensitive fields are absent for `worker`/`alimentation`.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement screens with bottom sheets, sticky action bars, `inputMode`, loading/empty/error states, `Money`/`Qty` formatting and token-only styling. Load `frontend-design` skill first.**
+- [x] **Step 4: Run tests and `pnpm check`; verify at 360px and 1024px with no horizontal scroll.**
+- [x] **Step 5: Commit** `feat(web): role-specific bakery and shop screens`.
 
 ### Task 14: PWA and page metadata
 
