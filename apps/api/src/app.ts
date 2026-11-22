@@ -11,10 +11,13 @@ import { authRouter } from "./routes/auth.js";
 import { createDb } from "./db/client.js";
 import { ingredientsRouter } from "./routes/ingredients.js";
 import { recipesRouter } from "./routes/recipes.js";
+import { productsRouter } from "./routes/products.js";
 import { stockRouter } from "./routes/stock.js";
 import { productionRouter } from "./routes/production.js";
 import { salesRouter } from "./routes/sales.js";
 import { reportsRouter } from "./routes/reports.js";
+import { requestsRouter } from "./routes/requests.js";
+import { transfersRouter } from "./routes/transfers.js";
 import { dbLogin, type Login } from "./services/auth.js";
 
 export type AppAuthOptions = {
@@ -48,11 +51,15 @@ export function createApp(
   });
   app.use("/api/v1/auth", authRouter({ ...auth, login }));
   app.use("/api/v1/ingredients", ingredientsRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/products", productsRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/prices", productsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/recipes", recipesRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/stock", stockRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/production", productionRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/sales", salesRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/reports", reportsRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/production-requests", requestsRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/shop-transfers", transfersRouter(database?.db ?? (undefined as never)));
   app.post("/api/v1/_validation-smoke", validate(z.object({
     body: z.object({ value: z.string().min(1) }),
     params: z.object({}),
