@@ -1,3 +1,4 @@
+import { Decimal } from "decimal.js";
 import { z } from "zod";
 
 export const decimalString = z.string().regex(/^-?\d+(\.\d+)?$/);
@@ -21,3 +22,33 @@ export const updateUserSchema = z.object({
 }).refine((value) => Object.keys(value).length > 0, { message: "At least one user field is required" });
 
 export const resetPinSchema = z.object({ pin: pinSchema });
+
+export const purchaseUnitTypeSchema = z.enum(["kg", "g", "sack", "packet", "carton", "litre", "ml", "piece", "tray"]);
+export const ingredientWriteSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  purchaseUnitType: purchaseUnitTypeSchema,
+  size: decimalString.optional(),
+  packetBase: z.enum(["g", "ml", "pc", "fraction", "flat"]).optional(),
+  packetShare: decimalString.optional(),
+  purchasePriceRwf: decimalString.optional(),
+  lowStockThreshold: decimalString.optional(),
+  startingStock: decimalString.optional()
+}).superRefine((value, context) => {
+  const positive = (field: "size" | "packetShare", raw: string | undefined) => {
+    if (raw !== undefined && !new Decimal(raw).gt(0)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} must be greater than zero` });
+    }
+  };
+  positive("size", value.size);
+  positive("packetShare", value.packetShare);
+  if (["sack", "carton", "tray"].includes(value.purchaseUnitType) && value.size === undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["size"], message: "This purchase unit needs a size" });
+  }
+  if (value.purchaseUnitType === "packet") {
+    if (value.packetBase === undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["packetBase"], message: "A packet needs its contents unit" });
+    if (value.size === undefined && value.packetShare === undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["size"], message: "A packet needs a size or share" });
+    if (value.size !== undefined && value.packetShare !== undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["packetShare"], message: "Use a size or a share, not both" });
+  } else if (value.packetBase !== undefined || value.packetShare !== undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["packetBase"], message: "Packet fields require a packet purchase unit" });
+  }
+});

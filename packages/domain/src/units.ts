@@ -1,7 +1,7 @@
 import { Decimal } from "decimal.js";
 
 export type BaseUnit = "gram" | "piece" | "fraction" | "flat";
-export type PurchaseUnitType = "kg" | "g" | "sack" | "packet" | "litre" | "ml" | "piece" | "tray";
+export type PurchaseUnitType = "kg" | "g" | "sack" | "packet" | "carton" | "litre" | "ml" | "piece" | "tray";
 export type InputUnit = BaseUnit | "kg" | "g" | "ml" | "l" | "pc";
 
 export function resolvePurchaseUnit(
@@ -18,7 +18,7 @@ export function resolvePurchaseUnit(
     if (!opts?.packetBase) throw new Error("packetBase is required");
     const packetBase: BaseUnit = opts.packetBase === "g" ? "gram"
       : opts.packetBase === "pc" ? "piece"
-      : opts.packetBase === "ml" ? "flat"
+      : opts.packetBase === "ml" ? "gram"
       : opts.packetBase;
     if (opts.packetShare !== undefined) {
       const share = new Decimal(opts.packetShare);
@@ -31,7 +31,7 @@ export function resolvePurchaseUnit(
 
   if (!opts?.size || new Decimal(opts.size).lte(0)) throw new Error("size must be greater than zero");
   if (type === "sack") return { baseUnit: "gram" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size).times(1000) };
-  if (type === "tray") return { baseUnit: "piece" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
+  if (type === "carton" || type === "tray") return { baseUnit: "piece" as const, baseQtyPerPurchaseUnit: new Decimal(opts.size) };
   throw new Error("unsupported purchase unit");
 }
 

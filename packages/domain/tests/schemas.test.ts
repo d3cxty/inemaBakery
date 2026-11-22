@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createUserSchema, phoneSchema, pinSchema, roleSchema, updateUserSchema } from "../src/schemas.js";
+import { createUserSchema, ingredientWriteSchema, phoneSchema, pinSchema, roleSchema, updateUserSchema } from "../src/schemas.js";
 
 describe("user management schemas", () => {
   it("accepts local and international Rwandan phone numbers", () => {
@@ -26,5 +26,26 @@ describe("user management schemas", () => {
     expect(createUserSchema.safeParse({ phone: "0788123456", pin: "12", role: "admin" }).success).toBe(false);
     expect(updateUserSchema.safeParse({ role: "worker" }).success).toBe(true);
     expect(updateUserSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("ingredientWriteSchema", () => {
+  it("accepts a simple purchase with a total price", () => {
+    expect(ingredientWriteSchema.safeParse({ name: "Ifarini", purchaseUnitType: "kg", purchasePriceRwf: "120000" }).success).toBe(true);
+  });
+
+  it("requires a pack size for cartons and trays", () => {
+    expect(ingredientWriteSchema.safeParse({ name: "Eggs", purchaseUnitType: "carton", size: "24" }).success).toBe(true);
+    expect(ingredientWriteSchema.safeParse({ name: "Eggs", purchaseUnitType: "carton" }).success).toBe(false);
+  });
+
+  it("requires packet contents and accepts a fractional share", () => {
+    expect(ingredientWriteSchema.safeParse({ name: "Tocco", purchaseUnitType: "packet", size: "10", packetBase: "g" }).success).toBe(true);
+    expect(ingredientWriteSchema.safeParse({ name: "Tocco", purchaseUnitType: "packet", packetShare: "0.10", packetBase: "fraction" }).success).toBe(true);
+    expect(ingredientWriteSchema.safeParse({ name: "Tocco", purchaseUnitType: "packet", size: "10" }).success).toBe(false);
+  });
+
+  it("rejects a fraction share outside a packet", () => {
+    expect(ingredientWriteSchema.safeParse({ name: "Ifarini", purchaseUnitType: "kg", packetShare: "0.10" }).success).toBe(false);
   });
 });

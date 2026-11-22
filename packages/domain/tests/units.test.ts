@@ -35,6 +35,15 @@ describe("units", () => {
       baseUnit: "gram",
       baseQtyPerPurchaseUnit: new Decimal(1)
     });
+    expect(resolvePurchaseUnit("packet", { size: 1, packetBase: "ml" }).baseUnit).toBe("gram");
+  });
+
+  it("resolves cartons as sized piece purchases", () => {
+    expect(resolvePurchaseUnit("carton", { size: 24 })).toEqual({
+      baseUnit: "piece",
+      baseQtyPerPurchaseUnit: new Decimal(24)
+    });
+    expect(() => resolvePurchaseUnit("carton")).toThrow();
   });
 
   it("calculates precise costs and conversions", () => {

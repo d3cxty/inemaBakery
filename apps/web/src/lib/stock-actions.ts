@@ -3,7 +3,7 @@ import type { PublicRole } from "../components/app-shell";
 import { copy } from "./copy";
 
 export type StockAction = "rename" | "restock" | "adjust" | "wastage" | "price" | "unit";
-export type PacketBase = "g" | "ml" | "pc";
+export type PacketBase = "g" | "ml" | "pc" | "fraction" | "flat";
 
 export function getStockActions(role: PublicRole): StockAction[] {
   return role === "admin" ? ["rename", "restock", "adjust", "wastage", "price", "unit"] : [];
@@ -19,7 +19,7 @@ export function getMovementLabel(type: string): string {
 }
 
 export function needsPurchaseUnitSize(type: PurchaseUnitType): boolean {
-  return type === "sack" || type === "packet" || type === "tray";
+  return type === "sack" || type === "packet" || type === "carton" || type === "tray";
 }
 
 export function previewPurchaseUnit(type: PurchaseUnitType, size: string, packetBase: PacketBase) {

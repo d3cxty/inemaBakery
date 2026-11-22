@@ -275,6 +275,7 @@ export const copy = {
       g: "g",
       sack: "Sack",
       packet: "Packet",
+      carton: "Carton",
       litre: "Litre",
       ml: "ml",
       piece: "Piece",
@@ -283,7 +284,9 @@ export const copy = {
     packetBases: {
       g: "gram",
       ml: "ml",
-      pc: "piece"
+      pc: "piece",
+      fraction: "fraction",
+      flat: "flat"
     },
     pastCostsUnchanged: "Past stock costs stay unchanged.",
     enterValidConversion: "Enter a valid size to see the conversion.",

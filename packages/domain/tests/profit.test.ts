@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { batchProfit } from "../src/profit.js";
+
+describe("batchProfit", () => {
+  it("subtracts frozen batch cost from frozen selling price times units", () => {
+    expect(batchProfit({ salePriceRwf: "1500", units: 40, totalCostRwf: "42500" })?.toString()).toBe("17500");
+  });
+
+  it("handles decimal units and prices without float drift", () => {
+    expect(batchProfit({ salePriceRwf: "0.10", units: 3, totalCostRwf: "0.15" })?.toString()).toBe("0.15");
+  });
+
+  it("returns a negative profit when zero revenue is recorded against a cost", () => {
+    expect(batchProfit({ salePriceRwf: "0", units: 40, totalCostRwf: "100" })?.toString()).toBe("-100");
+  });
+
+  it("returns null when the selling price is missing", () => {
+    expect(batchProfit({ salePriceRwf: null, units: 40, totalCostRwf: "100" })).toBeNull();
+  });
+
+  it("returns null when no units were produced", () => {
+    expect(batchProfit({ salePriceRwf: "1500", units: 0, totalCostRwf: "100" })).toBeNull();
+  });
+});

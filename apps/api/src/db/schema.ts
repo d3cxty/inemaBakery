@@ -5,7 +5,7 @@ import {
 
 export const baseUnit = pgEnum("base_unit", ["gram", "piece", "fraction", "flat"]);
 export const role = pgEnum("role", ["admin", "worker", "alimentation"]);
-export const purchaseUnitType = pgEnum("purchase_unit_type", ["kg", "g", "sack", "packet", "litre", "ml", "piece", "tray"]);
+export const purchaseUnitType = pgEnum("purchase_unit_type", ["kg", "g", "sack", "packet", "carton", "litre", "ml", "piece", "tray"]);
 export const movementType = pgEnum("movement_type", ["restock", "production_use", "wastage", "adjustment"]);
 export const paymentMethod = pgEnum("payment_method", ["cash", "momo", "credit"]);
 export const productionRequestStatus = pgEnum("production_request_status", ["pending", "in_progress", "fulfilled", "cancelled"]);
@@ -67,13 +67,17 @@ export const recipeItems = pgTable("recipe_items", {
 }, (table) => [unique().on(table.recipeId, table.ingredientId, table.note)]);
 export const productionBatches = pgTable("production_batches", {
   id: serial("id").primaryKey(), batchDate: date("batch_date").notNull(),
-  recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "restrict" }),
+  recipeId: integer("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
   productId: integer("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
   mode: batchMode("mode").notNull().default("default"),
   ingredientCostRwf: numeric("ingredient_cost_rwf", { precision: 14, scale: 2 }).notNull(),
   overheadCostRwf: numeric("overhead_cost_rwf", { precision: 12, scale: 2 }).notNull().default("0"),
   totalProductionCostRwf: numeric("total_production_cost_rwf", { precision: 14, scale: 2 }).notNull(),
   costComplete: boolean("cost_complete").notNull().default(true),
+  saleTierId: integer("sale_tier_id").references(() => productTiers.id, { onDelete: "restrict" }),
+  salePriceRwf: numeric("sale_price_rwf", { precision: 12, scale: 2 }),
+  saleUnits: integer("sale_units"),
+  profitRwf: numeric("profit_rwf", { precision: 14, scale: 2 }),
   actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => [index("pb_date_idx").on(table.batchDate)]);
