@@ -38,6 +38,27 @@ export const copy = {
     audit: "Audit",
     users: "Users"
   },
+  requests: {
+    create: "Create request",
+    start: "Start",
+    cancel: "Cancel",
+    markFulfilled: "Mark fulfilled",
+    chooseBatch: "Choose a batch",
+    viewBatch: "View batch",
+    delivery: "Delivery",
+    notes: "Notes",
+    quantity: "Quantity",
+    batchRequired: "Choose a batch before marking the request fulfilled.",
+    createInvalid: "Choose a product and tier, then enter a quantity above zero.",
+    unknownProduct: "Unknown product",
+    unknownTier: "Unknown tier",
+    notSent: "Not sent",
+    statusPending: "Pending",
+    statusInProgress: "In progress",
+    statusFulfilled: "Fulfilled",
+    statusCancelled: "Cancelled",
+    unknownStatus: "Unknown"
+  },
   movementTypes: {
     restock: "Restock",
     production_use: "Production use",

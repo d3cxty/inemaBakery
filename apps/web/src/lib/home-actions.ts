@@ -14,8 +14,7 @@ export function getHomeActions(role: PublicRole): HomeAction[] {
   if (role === "worker") {
     return [
       { label: copy.home.logBatch, href: "/production/new" },
-      { label: copy.home.restock, href: "/stock/new" },
-      { label: copy.home.sendRequest, href: "/requests" }
+      { label: copy.home.restock, href: "/stock/new" }
     ];
   }
   return [

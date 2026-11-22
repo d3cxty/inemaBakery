@@ -12,6 +12,7 @@ describe("batch delivery UI", () => {
     expect(getDeliveryLabel("manufactured")).toBe("Manufactured");
     expect(getDeliveryLabel("pending_delivery")).toBe("Pending delivery");
     expect(getDeliveryLabel("delivered")).toBe("Delivered");
+    expect(getDeliveryLabel(null)).toBe("Not sent");
   });
 
   it("allows only bakery roles to send stock to the shop", () => {

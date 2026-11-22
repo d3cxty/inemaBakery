@@ -13,7 +13,7 @@ describe("home quick actions", () => {
       "/shop", "/production/new", "/requests", "/stock/new"
     ]);
     expect(getHomeActions("worker").map((action) => action.href)).toEqual([
-      "/production/new", "/stock/new", "/requests"
+      "/production/new", "/stock/new"
     ]);
     expect(getHomeActions("alimentation").map((action) => action.href)).toEqual([
       "/shop", "/requests", "/shop/stock"
