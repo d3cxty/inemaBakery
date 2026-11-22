@@ -66,6 +66,16 @@ export const copy = {
     askOwner: "Ask the owner for access",
     unsavedSales: "Failed save kept the entered values.",
     inactive: "Inactive",
-    active: "Active"
+    active: "Active",
+    accountManagementUnavailable: "Account management API is unavailable. No account was changed.",
+    activationUnavailable: "Activation changes require the account management API.",
+    importCsv: "Import CSV",
+    importPreview: "Preview import",
+    applyImport: "Apply import",
+    importCsvPrompt: "Paste CSV with name,purchase_unit_type,purchase_price_rwf columns.",
+    importFailed: "The CSV could not be imported. Check the CSV and retry.",
+    saveTemplate: "Save these changes as a template",
+    templateRunOnly: "Unchecked by default; this run stays separate from the recipe.",
+    today: "Today"
   }
 } as const;

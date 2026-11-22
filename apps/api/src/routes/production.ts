@@ -9,7 +9,7 @@ const empty = z.object({});
 const lineSchema = z.object({ ingredientId: z.number().int().positive(), qtyBase: z.string(), overrideUnitCostRwf: z.string().nullable().optional(), note: z.string().nullable().optional() });
 const modeSchema = z.enum(["default", "inline_override", "custom", "reverse_calculator"]);
 const previewSchema = z.object({ body: empty, params: empty, query: z.object({ mode: modeSchema.optional(), recipeId: z.coerce.number().int().positive(), scale: z.string().optional(), targetUnits: z.coerce.number().int().positive().optional(), lines: z.string().optional() }) });
-const batchSchema = z.object({ body: z.object({ mode: modeSchema.optional(), recipeId: z.number().int().positive(), batchDate: z.string().optional(), scale: z.string().optional(), targetUnits: z.number().int().positive().optional(), lines: z.array(lineSchema).optional(), outputs: z.array(z.object({ tierId: z.number().int().positive(), units: z.number().int().positive() })).optional() }), params: empty, query: empty });
+const batchSchema = z.object({ body: z.object({ mode: modeSchema.optional(), recipeId: z.number().int().positive(), batchDate: z.string().optional(), scale: z.string().optional(), targetUnits: z.number().int().positive().optional(), saveAsTemplate: z.boolean().optional(), lines: z.array(lineSchema).optional(), outputs: z.array(z.object({ tierId: z.number().int().positive(), units: z.number().int().positive() })).optional() }), params: empty, query: empty });
 export function productionRouter(db: ReturnType<typeof createDb>["db"]) {
   const router = Router();
   router.use(requireAuth, requireRole("admin", "worker"));

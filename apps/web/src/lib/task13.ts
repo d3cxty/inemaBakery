@@ -25,6 +25,25 @@ export function reportMetric(metric: "marginPct" | "costToRevenuePct", value: De
   return `${new Decimal(value).toDecimalPlaces(1).toString()}%`;
 }
 
+export function getReportRange(period: "Day" | "Week" | "Month" | "Custom", date: string): { from: string; to: string } {
+  const selected = new Date(`${date}T12:00:00`);
+  if (period === "Week") {
+    const day = selected.getDay();
+    const mondayOffset = day === 0 ? -6 : 1 - day;
+    const from = new Date(selected);
+    from.setDate(selected.getDate() + mondayOffset);
+    const to = new Date(from);
+    to.setDate(from.getDate() + 6);
+    return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+  }
+  if (period === "Month") {
+    const from = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+    const to = new Date(selected.getFullYear(), selected.getMonth() + 1, 0, 12);
+    return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+  }
+  return { from: date, to: date };
+}
+
 export function stripSensitiveFields<T extends Record<string, unknown>>(payload: T, role: StaffRole): T {
   if (role === "admin") return payload;
   const sensitive = new Set([

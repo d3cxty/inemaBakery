@@ -1,5 +1,5 @@
 import { batchCost } from "@inema/domain";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import type { createDb } from "../db/client.js";
 import { ingredients, productionBatchItems, productionBatchOutputs, productionBatches, recipeItems, recipes, stockMovements } from "../db/schema.js";
@@ -16,6 +16,7 @@ export type BatchPayload = {
   baseRecipeUnits?: number;
   lines?: BatchLineInput[];
   outputs?: Array<{ tierId: number; units: number }>;
+  saveAsTemplate?: boolean;
   actorUserId?: number | null;
 };
 export class InsufficientStockError extends Error {
@@ -110,6 +111,12 @@ export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode 
     const items = await tx.select().from(recipeItems).where(eq(recipeItems.recipeId, input.recipeId));
     const reversePayload = mode === "reverse_calculator" ? { ...input, baseRecipeUnits: recipe.baseRecipeUnits } : input;
     const resolved = resolveBatchLines(mode, items, reversePayload);
+
+    if (input.saveAsTemplate && mode === "inline_override") {
+      for (const item of resolved) {
+        await tx.update(recipeItems).set({ qtyBase: item.qtyBase, overrideUnitCostRwf: item.overrideUnitCostRwf, note: item.note }).where(and(eq(recipeItems.recipeId, recipe.id), eq(recipeItems.ingredientId, item.ingredientId)));
+      }
+    }
 
     const ids = [...new Set(resolved.map((item) => item.ingredientId))];
     if (ids.length && typeof tx.execute === "function") {

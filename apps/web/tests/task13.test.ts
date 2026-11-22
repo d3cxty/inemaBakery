@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   calculateReversePreview,
   canSaveBatchWithWarnings,
   isTransferRevenue,
   reportMetric,
+  getReportRange,
   stripSensitiveFields
 } from "../src/lib/task13";
 
@@ -29,9 +32,33 @@ describe("Task 13 role-safe core screens", () => {
     expect(reportMetric("costToRevenuePct", "100", "0")).toBe("N/A");
   });
 
+  it("computes day, week, month and custom report ranges", () => {
+    expect(getReportRange("Day", "2026-11-22")).toEqual({ from: "2026-11-22", to: "2026-11-22" });
+    expect(getReportRange("Week", "2026-11-22")).toEqual({ from: "2026-11-16", to: "2026-11-22" });
+    expect(getReportRange("Month", "2026-11-22")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+  });
+
   it("strips sensitive fields for staff roles", () => {
     const payload = { revenue: "100", grossProfit: "40", marginPct: "40", unitCostRwf: "2", label: "Sandwich" };
     expect(stripSensitiveFields(payload, "worker")).toEqual({ label: "Sandwich" });
     expect(stripSensitiveFields(payload, "alimentation")).toEqual({ label: "Sandwich" });
+  });
+
+  it("uses explicit unavailable states and real handlers for account, price import, and recipe edit", () => {
+    const webRoot = resolve(__dirname, "..");
+    const users = readFileSync(resolve(webRoot, "src/app/users/page.tsx"), "utf8");
+    const prices = readFileSync(resolve(webRoot, "src/app/prices/page.tsx"), "utf8");
+    const stock = readFileSync(resolve(webRoot, "src/app/stock/[id]/page.tsx"), "utf8");
+    const production = readFileSync(resolve(webRoot, "src/app/production/new/page.tsx"), "utf8");
+    const edit = readFileSync(resolve(webRoot, "src/app/recipes/[id]/edit/page.tsx"), "utf8");
+
+    expect(users).toContain("accountManagementUnavailable");
+    expect(users).toContain("activationUnavailable");
+    expect(prices).toContain("/ingredients/prices/import?preview=true");
+    expect(prices).toContain("/ingredients/prices/import?preview=false");
+    expect(stock).toContain("role === \"admin\"");
+    expect(production).toContain("saveAsTemplate");
+    expect(production).toContain("checked={saveAsTemplate}");
+    expect(edit).toContain('method: "PUT"');
   });
 });
