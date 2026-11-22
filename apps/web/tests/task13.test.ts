@@ -44,7 +44,7 @@ describe("Task 13 role-safe core screens", () => {
     expect(stripSensitiveFields(payload, "alimentation")).toEqual({ label: "Sandwich" });
   });
 
-  it("uses explicit unavailable states and real handlers for account, price import, and recipe edit", () => {
+  it("wires real handlers for account, price import, and recipe edit", () => {
     const webRoot = resolve(__dirname, "..");
     const users = readFileSync(resolve(webRoot, "src/app/users/page.tsx"), "utf8");
     const prices = readFileSync(resolve(webRoot, "src/app/stock/prices/page.tsx"), "utf8");
@@ -52,8 +52,8 @@ describe("Task 13 role-safe core screens", () => {
     const production = readFileSync(resolve(webRoot, "src/app/production/new/page.tsx"), "utf8");
     const edit = readFileSync(resolve(webRoot, "src/app/recipes/[id]/edit/page.tsx"), "utf8");
 
-    expect(users).toContain("accountManagementUnavailable");
-    expect(users).toContain("activationUnavailable");
+    expect(users).toContain('apiFetch("/users", {');
+    expect(users).toContain("copy.users.resetPin");
     expect(prices).toContain("/ingredients/prices/import?preview=true");
     expect(prices).toContain("/ingredients/prices/import?preview=false");
     expect(stock).toContain("role === \"admin\"");

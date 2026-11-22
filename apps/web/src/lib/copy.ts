@@ -59,6 +59,42 @@ export const copy = {
     statusCancelled: "Cancelled",
     unknownStatus: "Unknown"
   },
+  users: {
+    add: "Add user",
+    phone: "Phone number",
+    pin: "PIN",
+    pinHint: "Use 4 to 6 digits.",
+    role: "Role",
+    create: "Create user",
+    editRole: "Edit role",
+    saveRole: "Save role",
+    resetPin: "Reset PIN",
+    savePin: "Save PIN",
+    deactivate: "Deactivate",
+    activate: "Activate",
+    deleteUser: "Delete user",
+    deleteConfirm: "Delete this account? This cannot be undone. Deactivate instead if the account has records.",
+    keepUser: "Keep user",
+    saved: "User created",
+    roleSaved: "Role updated",
+    pinReset: "PIN reset",
+    activationSaved: "Activation updated",
+    deleted: "User deleted",
+    invalidUser: "Enter a valid phone and a 4 to 6 digit PIN.",
+    recentActivity: "Recent activity",
+    roles: {
+      admin: "Admin",
+      worker: "Worker",
+      alimentation: "Shop staff"
+    },
+    auditActions: {
+      created: "User created",
+      updated: "User updated",
+      pinReset: "PIN reset",
+      deleted: "User deleted"
+    },
+    auditUnknown: "Account change"
+  },
   movementTypes: {
     restock: "Restock",
     production_use: "Production use",
@@ -127,8 +163,6 @@ export const copy = {
     unsavedSales: "Failed save kept the entered values.",
     inactive: "Inactive",
     active: "Active",
-    accountManagementUnavailable: "Account management API is unavailable. No account was changed.",
-    activationUnavailable: "Activation changes require the account management API.",
     importCsv: "Import CSV",
     importPreview: "Preview import",
     applyImport: "Apply import",
