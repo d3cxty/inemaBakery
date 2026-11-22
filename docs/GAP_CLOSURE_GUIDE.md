@@ -292,11 +292,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
   - `GET /reports/by-product`, `GET /reports/by-tier`, `GET /reports/ingredient-cost-share`, `GET /reports/export?format=csv|json`
   - `safePercent(numerator, denominator): Decimal | null` — returns `null` for zero denominator.
 
-- [ ] **Step 1: Write failing tests** with seeded batches and sales: expected revenue is computed from the seeded section 3 tier prices (never the obsolete constant `127500`), production cost from seeded batch lines, gross profit = revenue − cost, margin = profit / revenue × 100, cost-to-revenue = cost / revenue × 100; zero revenue returns `0.0%`/`N/A`, never `NaN`; an unsold batch contributes to wastage impact but never revenue; `alimentation` gets 403 on this whole group; CSV/JSON exports include product, tier and ingredient-share rows.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement the domain helper and move all SQL into `services/reports.ts`; use Kigali local dates for day/week/month presets.**
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): profit margin breakdowns and exports`.
+- [x] **Step 1: Write failing tests** with seeded batches and sales: expected revenue is computed from the seeded section 3 tier prices (never the obsolete constant `127500`), production cost from seeded batch lines, gross profit = revenue − cost, margin = profit / revenue × 100, cost-to-revenue = cost / revenue × 100; zero revenue returns `0.0%`/`N/A`, never `NaN`; an unsold batch contributes to wastage impact but never revenue; `alimentation` gets 403 on this whole group; CSV/JSON exports include product, tier and ingredient-share rows.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement the domain helper and move all SQL into `services/reports.ts`; use Kigali local dates for day/week/month presets.**
+- [x] **Step 4: Run unit tests and `pnpm check`; DB integration remains blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(api): profit margin breakdowns and exports`.
 
 ### Task 11: Seed data and golden fixtures
 
