@@ -1,11 +1,10 @@
 import Decimal from "decimal.js";
 
 export function formatMoney(value: Decimal.Value, decimals = 0) {
-  const amount = new Decimal(value);
-  return `RWF ${amount.toDecimalPlaces(decimals).toNumber().toLocaleString("en-RW", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals
-  })}`;
+  const amount = new Decimal(value).toDecimalPlaces(decimals).toFixed(decimals);
+  const [whole, fraction] = amount.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `RWF ${fraction === undefined ? grouped : `${grouped}.${fraction}`}`;
 }
 
 export function formatUnitCost(value: Decimal.Value | null) {

@@ -37,6 +37,35 @@ export const copy = {
   actions: {
     add: "Add",
     save: "Save",
-    retry: "Retry"
+    retry: "Retry",
+    restock: "Restock",
+    adjust: "Adjust",
+    wastage: "Wastage",
+    cancel: "Cancel",
+    confirm: "Confirm"
+  },
+  screens: {
+    requests: "Requests",
+    transfers: "Transfers",
+    shopStock: "Shop stock",
+    shopSales: "Shop sales",
+    settings: "Settings",
+    audit: "Audit",
+    users: "Users",
+    noRequests: "No requests yet. Create the first request.",
+    noTransfers: "No transfers yet. Create or confirm a transfer.",
+    noShopStock: "No confirmed shop stock yet.",
+    noAudit: "No audit entries yet.",
+    noUsers: "No users yet. Add the first account.",
+    lowStockWarning: "Low or negative stock. You can still save this batch.",
+    transferNoRevenue: "Transfer: no revenue until items are sold.",
+    batchSaved: "Batch saved",
+    salesSaved: "Sales saved",
+    zeroRevenue: "N/A",
+    retryLoad: "The data could not load. Check the connection and retry.",
+    askOwner: "Ask the owner for access",
+    unsavedSales: "Failed save kept the entered values.",
+    inactive: "Inactive",
+    active: "Active"
   }
 } as const;
