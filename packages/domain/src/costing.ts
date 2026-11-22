@@ -29,7 +29,11 @@ export function tierUnitCosts(totalCost: Decimal.Value, tiers: Array<{ tierId: n
 export function profit(revenue: Decimal.Value, cost: Decimal.Value) {
   const revenueDecimal = new Decimal(revenue);
   const grossProfit = revenueDecimal.minus(cost);
-  return { grossProfit, marginPct: revenueDecimal.isZero() ? null : grossProfit.dividedBy(revenueDecimal).times(100) };
+  return { grossProfit, marginPct: safePercent(grossProfit, revenueDecimal) };
+}
+export function safePercent(numerator: Decimal.Value, denominator: Decimal.Value): Decimal | null {
+  const denominatorDecimal = new Decimal(denominator);
+  return denominatorDecimal.isZero() ? null : new Decimal(numerator).dividedBy(denominatorDecimal).times(100);
 }
 export function weightedAverageCost(stock: Decimal.Value, oldCost: Decimal.Value | null, qtyAdded: Decimal.Value, purchaseTotal: Decimal.Value) {
   const currentStock = new Decimal(stock);

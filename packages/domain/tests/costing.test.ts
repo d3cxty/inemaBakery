@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { batchCost, profit, tierUnitCosts } from "../src/costing.js";
+import { batchCost, profit, safePercent, tierUnitCosts } from "../src/costing.js";
 
 describe("costing", () => {
   it("calculates known and incomplete batch costs", () => {
@@ -18,6 +18,10 @@ describe("costing", () => {
     const costs = tierUnitCosts(24007, [{ tierId: 1, units: 40, priceRwf: 500 }, { tierId: 2, units: 85, priceRwf: 200 }]);
     expect(costs.get(1)?.toDecimalPlaces(2).toString()).toBe("324.42");
     expect(costs.get(2)?.toDecimalPlaces(2).toString()).toBe("129.77");
+  });
+  it("returns null for safe percentages with zero denominators", () => {
+    expect(safePercent(10, 0)).toBeNull();
+    expect(safePercent(1, 4)?.toString()).toBe("25");
   });
   it("calculates profit and margin", () => {
     const result = profit("127500", "66334.95");

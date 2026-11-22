@@ -4,13 +4,14 @@ import type { createDb } from "../db/client.js";
 import {
   ingredients,
   productTiers,
+  productionBatchItems,
   productionBatchOutputs,
   productionBatches,
   sales,
   settings,
   stockMovements
 } from "../db/schema.js";
-import { profit } from "@inema/domain";
+import { profit, safePercent } from "@inema/domain";
 
 type Db = ReturnType<typeof createDb>["db"];
 type TierTotals = { tierId: number; label: string; productName: string; unitsProduced: number; unitsSold: number; revenue: string; cost: string; unsoldUnits: number; unsoldValue: string; marginPct: string | null };
@@ -67,14 +68,91 @@ export async function tierReport(db: Db, from: string, to: string): Promise<Tier
 export async function summary(db: Db, from: string, to: string) {
   const rows = await db.select({ revenue: sql<string>`coalesce(sum(${sales.totalRevenueRwf}), 0)` }).from(sales).where(inRange(sales.saleDate, from, to));
   const report = await tierReport(db, from, to);
-  const cost = report.reduce((sum, row) => sum.plus(new Decimal(row.cost).times(row.unitsSold).div(Math.max(1, row.unitsProduced))), new Decimal(0));
-  const revenue = rows[0]?.revenue ?? "0";
-  const result = profit(revenue, cost.toDecimalPlaces(2).toString());
-  return { revenue, cost: cost.toDecimalPlaces(2).toString(), grossProfit: result.grossProfit.toString(), marginPct: result.marginPct?.toString() ?? null, incompleteCost: report.some((row) => row.cost === "0" && row.unitsProduced > 0) };
+  const productionCost = report.reduce((sum, row) => {
+    const soldCost = row.unitsProduced === 0 ? new Decimal(0) : new Decimal(row.cost).times(row.unitsSold).div(row.unitsProduced);
+    return sum.plus(soldCost);
+  }, new Decimal(0));
+  const wastageImpact = report.reduce((sum, row) => {
+    const unsoldCost = row.unitsProduced === 0 ? new Decimal(0) : new Decimal(row.cost).times(row.unsoldUnits).div(row.unitsProduced);
+    return sum.plus(unsoldCost);
+  }, new Decimal(0));
+  const revenue = new Decimal(rows[0]?.revenue ?? "0");
+  const cost = productionCost.toDecimalPlaces(2);
+  const wastage = wastageImpact.toDecimalPlaces(2);
+  const result = profit(revenue, cost);
+  const marginPct = safePercent(result.grossProfit, revenue);
+  const costToRevenuePct = safePercent(cost, revenue);
+  return {
+    revenue: revenue.toDecimalPlaces(2).toString(),
+    productionCost: cost.toString(),
+    wastageImpact: wastage.toString(),
+    grossProfit: result.grossProfit.toDecimalPlaces(2).toString(),
+    marginPct: marginPct?.toDecimalPlaces(2).toString() ?? null,
+    costToRevenuePct: costToRevenuePct?.toDecimalPlaces(2).toString() ?? null,
+    cost: cost.toString(),
+    incompleteCost: report.some((row) => row.cost === "0" && row.unitsProduced > 0)
+  };
 }
 
 export async function tiers(db: Db, from: string, to: string) {
   return tierReport(db, from, to);
+}
+
+export async function byProduct(db: Db, from: string, to: string) {
+  const tiersReport = await tierReport(db, from, to);
+  const result = new Map<string, { productName: string; unitsProduced: number; unitsSold: number; revenue: string; productionCost: string; wastageImpact: string }>();
+  for (const row of tiersReport) {
+    const current = result.get(row.productName) ?? { productName: row.productName, unitsProduced: 0, unitsSold: 0, revenue: "0", productionCost: "0", wastageImpact: "0" };
+    current.unitsProduced += row.unitsProduced;
+    current.unitsSold += row.unitsSold;
+    current.revenue = new Decimal(current.revenue).plus(row.revenue).toDecimalPlaces(2).toString();
+    const productionCost = row.unitsProduced === 0 ? new Decimal(0) : new Decimal(row.cost).times(row.unitsSold).div(row.unitsProduced);
+    const wastageImpact = row.unitsProduced === 0 ? new Decimal(0) : new Decimal(row.cost).times(row.unsoldUnits).div(row.unitsProduced);
+    current.productionCost = new Decimal(current.productionCost).plus(productionCost).toDecimalPlaces(2).toString();
+    current.wastageImpact = new Decimal(current.wastageImpact).plus(wastageImpact).toDecimalPlaces(2).toString();
+    result.set(row.productName, current);
+  }
+  return [...result.values()].map((row) => {
+    const resultProfit = profit(row.revenue, row.productionCost);
+    const marginPct = safePercent(resultProfit.grossProfit, row.revenue);
+    return { ...row, grossProfit: resultProfit.grossProfit.toDecimalPlaces(2).toString(), marginPct: marginPct?.toDecimalPlaces(2).toString() ?? null };
+  });
+}
+
+export async function ingredientCostShare(db: Db, from: string, to: string) {
+  const rows = await db.select({
+    ingredientId: productionBatchItems.ingredientId,
+    name: ingredients.name,
+    cost: sql<string>`coalesce(sum(${productionBatchItems.lineCostRwfSnapshot}), 0)`
+  }).from(productionBatchItems)
+    .innerJoin(productionBatches, eq(productionBatches.id, productionBatchItems.batchId))
+    .innerJoin(ingredients, eq(ingredients.id, productionBatchItems.ingredientId))
+    .where(inRange(productionBatches.batchDate, from, to))
+    .groupBy(productionBatchItems.ingredientId, ingredients.name);
+  const total = rows.reduce((sum, row) => sum.plus(row.cost), new Decimal(0));
+  return rows.map((row) => {
+    const cost = new Decimal(row.cost);
+    const sharePct = safePercent(cost, total);
+    return { ingredientId: row.ingredientId, name: row.name, cost: cost.toDecimalPlaces(2).toString(), sharePct: sharePct?.toDecimalPlaces(2).toString() ?? null };
+  });
+}
+
+export function kigaliDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kigali", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
+export async function exportReport(db: Db, from: string, to: string) {
+  const [summaryRow, productRows, tierRows, ingredientRows] = await Promise.all([
+    summary(db, from, to), byProduct(db, from, to), tiers(db, from, to), ingredientCostShare(db, from, to)
+  ]);
+  return {
+    summary: summaryRow,
+    products: productRows,
+    tiers: tierRows,
+    ingredients: ingredientRows
+  };
 }
 
 export async function usage(db: Db, from: string, to: string) {
