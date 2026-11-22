@@ -8,8 +8,8 @@ describe("format helpers", () => {
   });
 
   it("scales base quantities for display", () => {
-    expect(formatQuantity("50000", "g")).toBe("50 kg");
-    expect(formatQuantity("0.1", "pc")).toBe("0.1 pc");
+    expect(formatQuantity("50000", "gram")).toBe("50 kg");
+    expect(formatQuantity("0.1", "piece")).toBe("0.1 piece");
   });
 
   it("formats dates in Kigali", () => {

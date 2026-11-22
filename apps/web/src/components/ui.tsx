@@ -1,20 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { formatMoney, formatQuantity } from "../lib/format";
 
 export function BottomSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  const dialogRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    dialogRef.current?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
-  return <div className="fixed inset-0 z-30 bg-ink/30" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}><section className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-surface p-4 md:inset-1/4 md:rounded-2xl" onClick={(event) => event.stopPropagation()}><div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl">{title}</h2><button className="min-h-12 min-w-12" aria-label="Close" onClick={onClose}>×</button></div>{children}</section></div>;
+  return <div className="fixed inset-0 z-30 bg-ink/30" role="dialog" aria-modal="true" aria-label={title} onMouseDown={onClose}><section ref={dialogRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-surface p-4 outline-none md:inset-1/4 md:rounded-2xl" onMouseDown={(event) => event.stopPropagation()}><div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl">{title}</h2><button type="button" className="min-h-12 min-w-12 rounded-xl" aria-label="Close" onClick={onClose}><Icon name="close" /></button></div>{children}</section></div>;
 }
 
 export function Money({ value }: { value: string | number }) { return <span className="font-tabular">{formatMoney(value)}</span>; }
-export function Qty({ value, unit }: { value: string | number; unit: "g" | "ml" | "pc" }) { return <span className="font-tabular">{formatQuantity(value, unit)}</span>; }
+export function Qty({ value, unit }: { value: string | number; unit: "gram" | "piece" | "fraction" | "flat" }) { return <span className="font-tabular">{formatQuantity(value, unit)}</span>; }
 export function QtyStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return <div className="flex items-center gap-2"><button className="min-h-12 min-w-12 rounded-xl border border-mist" aria-label="Decrease quantity" onClick={() => onChange(Math.max(0, value - 1))}><Icon name="minus" /></button><span className="min-w-8 text-center font-tabular">{value}</span><button className="min-h-12 min-w-12 rounded-xl border border-mist" aria-label="Increase quantity" onClick={() => onChange(value + 1)}><Icon name="add" /></button></div>;
 }
-export function UnitPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" value={value} onChange={(event) => onChange(event.target.value)}><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="l">l</option><option value="pc">pc</option></select>; }
+export function UnitPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) { return <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" value={value} onChange={(event) => onChange(event.target.value)}><option value="gram">gram</option><option value="piece">piece</option><option value="fraction">fraction</option><option value="flat">flat</option></select>; }
 export function StatusBadge({ status, label }: { status: "ok" | "low" | "missing"; label: string }) { return <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm ${status === "ok" ? "bg-leaf-soft text-leaf" : "bg-berry-soft text-berry"}`}><Icon name={status === "ok" ? "ok" : status === "low" ? "low" : "prices"} size={16} />{label}</span>; }
 export function StatTile({ label, value, accent = false }: { label: string; value: React.ReactNode; accent?: boolean }) { return <div className={`rounded-xl border border-mist p-4 ${accent ? "bg-leaf text-wheat" : "bg-surface"}`}><p className="text-sm text-ink-muted">{label}</p><p className="mt-1 font-heading text-2xl font-semibold font-tabular">{value}</p></div>; }
 export function EmptyState({ icon = "ingredient", message, action }: { icon?: "ingredient" | "product"; message: string; action?: React.ReactNode }) { return <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-mist p-8 text-center"><Icon name={icon} size={40} className="text-ink-muted" /><p>{message}</p>{action}</div>; }

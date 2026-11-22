@@ -12,11 +12,10 @@ export function formatUnitCost(value: Decimal.Value | null) {
   return value === null ? "price missing" : formatMoney(value, 4);
 }
 
-export function formatQuantity(value: Decimal.Value, unit: "g" | "ml" | "pc") {
+export function formatQuantity(value: Decimal.Value, unit: "gram" | "piece" | "fraction" | "flat") {
   const amount = new Decimal(value);
-  if (unit === "g" && amount.gte(1000)) return `${amount.dividedBy(1000).toDecimalPlaces(2).toString()} kg`;
-  if (unit === "ml" && amount.gte(1000)) return `${amount.dividedBy(1000).toDecimalPlaces(2).toString()} L`;
-  return `${amount.toDecimalPlaces(unit === "pc" ? 2 : 2).toString()} ${unit}`;
+  if (unit === "gram" && amount.gte(1000)) return `${amount.dividedBy(1000).toDecimalPlaces(2).toString()} kg`;
+  return `${amount.toDecimalPlaces(2).toString()} ${unit}`;
 }
 
 export function formatKigaliDate(value: string | Date) {

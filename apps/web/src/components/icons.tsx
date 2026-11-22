@@ -1,7 +1,7 @@
 import {
   Banknote, BookOpen, Boxes, CalendarDays, ChartNoAxesColumn, Check, ChevronLeft, ChevronRight,
   CookingPot, Download, Droplet, Egg, Ellipsis, Flame, HandCoins, LayoutDashboard, LayoutGrid,
-  ListFilter, Lock, Minus, Package, PackagePlus, Pencil, Plus, Scale, Search, Settings,
+  ListFilter, Lock, Minus, Package, PackagePlus, Pencil, Plus, Scale, Search, Settings, X,
   ShoppingBasket, Smartphone, Tag, Trash2, TriangleAlert, TrendingUp, Upload, Wheat
 } from "lucide-react";
 import type { LucideProps } from "lucide-react";
@@ -14,7 +14,7 @@ const icons = {
   ok: Check, cash: Banknote, momo: Smartphone, credit: HandCoins, search: Search, filter: ListFilter,
   import: Upload, export: Download, date: CalendarDays, prev: ChevronLeft, next: ChevronRight,
   profit: TrendingUp, lock: Lock, kg: Scale, sack: Package, packet: Package, litre: Droplet,
-  piece: Egg, tray: LayoutGrid
+  piece: Egg, tray: LayoutGrid, close: X
 } as const;
 
 export type IconName = keyof typeof icons;
