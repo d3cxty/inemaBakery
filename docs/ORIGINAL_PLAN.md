@@ -16,6 +16,65 @@
 
 ---
 
+## 0. Intent and decision history (from the owner's original chat)
+
+This section records **why** the plan exists and which decisions are final. It is
+derived from the owner's original chat; where the chat contradicts itself, the
+**last decision wins**. It does not add new requirements.
+
+### The underlying goal
+
+Replace the bakery's paper notebooks permanently. The owner starts in one room
+with paper stock counts and recipe weights, then a shop counter that calls in
+orders and writes down what was sent and sold. The app must be the single place
+where that whole chain is recorded, so nothing has to be copied from paper and
+no owner number depends on someone remembering a notebook entry.
+
+Three values show up repeatedly in the chat:
+
+1. **Auditability over convenience** — every stock change is a ledger row with a
+   frozen cost, so changing today's flour price can never rewrite a past batch's
+   profit.
+2. **Real-world tolerance** — paper catch-up means recorded stock can be low or
+   negative; the app must warn and let the baker keep working, never hard-block.
+3. **Role separation** — the shop staff need requests, transfers and sales, but
+   must never see ingredient cost sheets or the owner's profit figures.
+
+The 18/11/2026 notebook figures (six batches totalling **66,334.95 RWF**
+production cost, option-A revenue **127,500 RWF**, profit **61,165.05 RWF**,
+margin about **48%**) were used as a **verification check**, not as constants to
+hardcode or as a substitute for recomputing from actual lines.
+
+### Late decisions override early ones
+
+| Topic | Early in the chat | Final decision in the chat | Winner |
+|---|---|---|---|
+| Timeline | "live in 3 days max", 3-screen MVP | "all features need not 3 day build i mean full on" | Full scope, no MVP cut |
+| Frontend | Vite + React JS + Tailwind v4 | Next.js App Router + Tailwind | Next.js |
+| Backend | Express or Nest; Supabase option | Express with raw `pg` SQL transactions | Express + Postgres |
+| Auth | one shared 4-digit shop PIN | phone + hashed per-user PIN, active toggle, rate limit | Phone + PIN |
+| Users/roles | two types: admin and worker | admin, worker, alimentation | Three roles |
+| Stock | single `stock_qty` field | immutable `stock_movements` ledger | Ledger |
+| Base units | `gram`/`piece`/`flat`; code used `g`/`ml`/`pc` | `gram`/`piece`/`fraction`/`flat` | Four base units |
+| Batch modes | 1-tap plus inline tweak | default, inline override, custom, reverse calculator | Four modes |
+| Low stock | not discussed; hard-block in the old build guide | warn and still log the batch | Warn, never block |
+| Shop workflow | sales log only | requests, transfers, shop stock, reconciliation | Full workflow |
+| Reports | one daily P&L screen | daily/weekly/monthly/custom, breakdowns, CSV/JSON | Full reporting |
+| Payment | cash or momo | cash, momo, credit | Three methods |
+| Tables | 4, then 6, then 7 | full schema (users, ingredients, products, recipes, recipe_items, batches, movements, transfers, requests, sales) | Full schema |
+
+### Locked final direction
+
+- Stack: Next.js + Express + PostgreSQL with `NUMERIC`/`Decimal`; phone + hashed
+  PIN; roles `admin`, `worker`, `alimentation`.
+- Scope: full-scale, mobile-first PWA, clean non-blue-heavy styling, no
+  three-day shortcuts.
+- Operational chain: **buy → stock (ledger) → request → bake (one of four modes)
+  → transfer → sell → reconcile → report**.
+- A transfer is not a sale; unsold value is not realized revenue.
+
+---
+
 ## 1. Authentication, user management and role-based access
 
 ### DO
@@ -250,6 +309,26 @@ blocked by each question.
   discrepancy informational or an accounting adjustment?
 - **Q12.** Which events must the admin audit log cover, and must mutations record
   the acting user? Today no batch, sale or movement row has an actor column.
+- **Q13.** Product names changed during the chat: early messages say `Sambusa`,
+  `Mandazi`, `Bread`; later ones say `Isambusa`, `Umundazi`, `Pain Coupé`. Are
+  these simply old names for the same three products, or extra products? Also:
+  the last feature list says Sandwich and Pain Coupé have tiers `2,000` and
+  `1,500`, but the last seed example gives Sandwich `1,500` only and Pain Coupé
+  `2,000` only, and an earlier seed had `Notebook_Ref` tiers. Which exact tier
+  set and labels are authoritative?
+- **Q14.** The Umundazi recipe lists `Isukari` twice (`20 g` and `800 g`). Is that
+  two intentional lines or one `820 g` line? It changes the seed, per-line costs
+  and the ingredient cost-share report.
+- **Q15.** In the reverse calculator, does the `Umuriro`/`Gas` overhead stay flat
+  per batch or scale with the target units? (The multi-tier meaning of
+  `base_recipe_units` is already Q9.)
+- **Q16.** Should the 18/11/2026 sample batches and option-A sales be seeded as
+  demo data, or should the seed contain master data only? The golden totals are
+  a test fixture and must never be treated as runtime constants.
+
+Also note for Q7: the chat confirms `078...`/`+25078...` both work but never
+says which one is stored canonically, and it mentions login rate limiting once
+but never confirms it. Ask rather than assume.
 
 Builder call (not a question): the UI conversion example is `1 kg = 1,000 g`;
 `kg` is a purchase unit, not a stored base unit, so this does not conflict.
