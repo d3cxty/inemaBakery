@@ -1,0 +1,2 @@
+ALTER TABLE "recipe_items" DROP CONSTRAINT "recipe_items_recipe_id_ingredient_id_unique";--> statement-breakpoint
+ALTER TABLE "recipe_items" ADD CONSTRAINT "recipe_items_recipe_id_ingredient_id_note_unique" UNIQUE("recipe_id","ingredient_id","note");

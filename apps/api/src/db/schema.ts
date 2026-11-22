@@ -64,7 +64,7 @@ export const recipeItems = pgTable("recipe_items", {
   qtyBase: numeric("qty_base", { precision: 14, scale: 4 }).notNull(),
   overrideUnitCostRwf: numeric("override_unit_cost_rwf", { precision: 14, scale: 6 }), note: varchar("note", { length: 200 }),
   actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
-}, (table) => [unique().on(table.recipeId, table.ingredientId)]);
+}, (table) => [unique().on(table.recipeId, table.ingredientId, table.note)]);
 export const productionBatches = pgTable("production_batches", {
   id: serial("id").primaryKey(), batchDate: date("batch_date").notNull(),
   recipeId: integer("recipe_id").notNull().references(() => recipes.id, { onDelete: "restrict" }),
