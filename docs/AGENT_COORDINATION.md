@@ -177,6 +177,35 @@ app's own `hashPin`, so login works; master data (15 ingredients, 6 products,
 12 tiers, 6 recipes) was already present. Do not close Task 16 until both this
 and the 0002 migration bug are fixed.
 
+## UPDATE — seed.ts now parses, but still fails; live data was wiped and restored (2026-11-22)
+
+Owner removed the stray text. `pnpm db:seed` now reaches runtime but throws
+`Error: size must be greater than zero` from `resolvePurchaseUnit`. Cause:
+`seed.ts:19-20` was changed to destructure only five tuple fields and call
+
+```ts
+resolvePurchaseUnit(purchaseUnitType, { size, packetBase })
+```
+
+but `Tocco` and `Beef Masala` in `seedData.ts:13` are `["...","packet","2000",undefined,"fraction","0.10"]`.
+They have **no size**, only a 0.10 packet share. Restore the sixth field:
+
+```ts
+for (const [name, purchaseUnitType, price, size, packetBase, packetShare] of seedIngredients) {
+  const resolved = resolvePurchaseUnit(purchaseUnitType, { size, packetBase, packetShare });
+```
+
+While investigating, the live Aiven tables were found emptied (all counts 0
+except one test ingredient). `seed.test.ts:60` contains a `TRUNCATE` of every
+business table; if that suite is ever run with `TEST_DATABASE_URL` pointed at
+the live URL it will destroy data. Keep it pointed only at a separate test DB.
+
+I restored master data with a temporary script outside the repo, using the
+app's own `hashPin` and `resolvePurchaseUnit`: 15 ingredients, 6 products,
+10 tiers, 6 recipes, 41 recipe items, 1 admin user. Verified login and all main
+API reads return 200. The repo seed file still needs the packetShare fix before
+`pnpm db:seed` can be trusted.
+
 ## Progress log
 
 (date | task | files | pnpm check | defaults | notes)
