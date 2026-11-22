@@ -229,11 +229,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q6, Q9** (persistence of overrides, multi-tier scale definition). Unblocked steps:
 
-- [ ] **Step 1: Write failing tests:** `default` uses the saved recipe unchanged; `inline_override` changes one line and leaves `recipe_items` untouched; `custom` accepts arbitrary lines; `reverse_calculator` with target 26 units against a 13-unit recipe scales 2x; low/negative stock returns `warnings` and still writes batch + ledger rows; cost is recomputed from snapshot lines + overhead; two concurrent batches do not lose updates.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement with `SELECT ... FOR UPDATE ORDER BY id` on affected ingredients; write per-batch line snapshots and movements with frozen costs; remove the all-or-nothing shortfall throw.**
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): four batch creation modes with warnings`.
+- [x] **Step 1: Write failing tests:** `default` uses the saved recipe unchanged; `inline_override` changes one line and leaves `recipe_items` untouched; `custom` accepts arbitrary lines; `reverse_calculator` with target 26 units against a 13-unit recipe scales 2x; low/negative stock returns `warnings` and still writes batch + ledger rows; cost is recomputed from snapshot lines + overhead; two concurrent batches do not lose updates.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement with `SELECT ... FOR UPDATE ORDER BY id` on affected ingredients; write per-batch line snapshots and movements with frozen costs; remove the all-or-nothing shortfall throw.**
+- [x] **Step 4: Run unit tests and `pnpm check`; DB integration remains blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(api): four batch creation modes with warnings`.
 
 ---
 
