@@ -18,6 +18,7 @@ import { salesRouter } from "./routes/sales.js";
 import { reportsRouter } from "./routes/reports.js";
 import { requestsRouter } from "./routes/requests.js";
 import { transfersRouter } from "./routes/transfers.js";
+import { shopRouter } from "./routes/shop.js";
 import { dbLogin, type Login } from "./services/auth.js";
 
 export type AppAuthOptions = {
@@ -60,6 +61,7 @@ export function createApp(
   app.use("/api/v1/reports", reportsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/production-requests", requestsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/shop-transfers", transfersRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/shop", shopRouter(database?.db ?? (undefined as never)));
   app.post("/api/v1/_validation-smoke", validate(z.object({
     body: z.object({ value: z.string().min(1) }),
     params: z.object({}),
