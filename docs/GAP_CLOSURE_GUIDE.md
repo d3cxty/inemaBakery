@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript strict, Express + Drizzle + Postgres, Zod, decimal.js, Vitest + supertest, Next.js App Router + TanStack Query + Tailwind, lucide-react.
 
-**Spec:** `docs/ORIGINAL_PLAN.md`. The read order is `docs/ORIGINAL_PLAN.md` → this file → `AGENTS.md` → `STATUS.md`. `docs/BUILD_GUIDE.md` is used **only** for UI design tokens (section 11) and historical context.
+**Spec:** `docs/ORIGINAL_PLAN.md`. The read order is `docs/ORIGINAL_PLAN.md` → `docs/UI_OVERHAUL_GUIDE.md` → this file → `AGENTS.md` → `STATUS.md`. For every UI task, `docs/UI_OVERHAUL_GUIDE.md` is authoritative on layout, navigation, components and visual details. `docs/BUILD_GUIDE.md` is used **only** for token values (section 11.2) and historical context.
 
 ---
 

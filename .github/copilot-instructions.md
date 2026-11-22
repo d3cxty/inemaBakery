@@ -1,5 +1,5 @@
 # Agent rules — inema-bakery
-Read order: docs/ORIGINAL_PLAN.md -> docs/GAP_CLOSURE_GUIDE.md -> AGENTS.md -> STATUS.md. Work the first unchecked task in docs/GAP_CLOSURE_GUIDE.md.
+Read order: docs/ORIGINAL_PLAN.md -> docs/UI_OVERHAUL_GUIDE.md -> docs/GAP_CLOSURE_GUIDE.md -> AGENTS.md -> STATUS.md. Work the first unchecked task in docs/GAP_CLOSURE_GUIDE.md; for every UI task also follow docs/UI_OVERHAUL_GUIDE.md.
 
 ## Non-negotiables
 - The owner's original plan in docs/ORIGINAL_PLAN.md is the source of truth. docs/BUILD_GUIDE.md is historical and loses wherever they conflict.
