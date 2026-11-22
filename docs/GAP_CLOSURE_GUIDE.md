@@ -271,11 +271,11 @@ tests/                # colocated Vitest + supertest + TEST_DATABASE_URL
 
 **BLOCKED ON Q10, Q11** (leftover/wastage semantics, reconciliation fields). Unblocked steps:
 
-- [ ] **Step 1: Write failing tests:** a transfer alone leaves revenue at `0`; recording `unitsSold` creates revenue via `Decimal`; balance = `sent - sold - unsold_or_wasted`; cash/MoMo variance is computed and stored; `alimentation` cannot read ingredient costs; zero revenue reports `0.0%`/`N/A`.
-- [ ] **Step 2: Run them; confirm they fail.**
-- [ ] **Step 3: Implement the service and routes; price snapshots are taken from the tier at sale time; all math uses `Decimal`.**
-- [ ] **Step 4: Run tests and `pnpm check`; all pass.**
-- [ ] **Step 5: Commit** `feat(api): shop sales stock balance and reconciliation`.
+- [x] **Step 1: Write failing tests:** a transfer alone leaves revenue at `0`; recording `unitsSold` creates revenue via `Decimal`; balance = `sent - sold - unsold_or_wasted`; cash/MoMo variance is computed and stored; `alimentation` cannot read ingredient costs; zero revenue reports `0.0%`/`N/A`.
+- [x] **Step 2: Run them; confirm they fail.**
+- [x] **Step 3: Implement the service and routes; price snapshots are taken from the tier at sale time; all math uses `Decimal`.**
+- [x] **Step 4: Run unit tests and `pnpm check`; DB integration remains blocked without `TEST_DATABASE_URL`.**
+- [x] **Step 5: Commit** `feat(api): shop sales stock balance and reconciliation`.
 
 ---
 
