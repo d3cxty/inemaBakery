@@ -6,7 +6,7 @@ import { deleteBatch, getProductionBatch, logBatch, updateBatchDate } from "../s
 vi.mock("../src/services/production.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/services/production.js")>(),
   getProductionBatch: vi.fn(async () => ({ id: 7, profitRwf: "475", totalProductionCostRwf: "1000" })),
-  logBatch: vi.fn(async () => ({ batchId: 8, warnings: [] })),
+  logBatch: vi.fn(async () => ({ batchId: 8, warnings: [], profitRwf: "3500", expectedSaleRwf: "4500", totalProductionCostRwf: "1000" })),
   previewBatch: vi.fn(async () => ({ warnings: [], totalCost: "1000" })),
   updateBatchDate: vi.fn(async () => ({ id: 7, batchDate: "2026-11-23", profitRwf: "475", totalProductionCostRwf: "1000" })),
   deleteBatch: vi.fn(async () => ({ id: 7 }))
@@ -35,7 +35,7 @@ describe("two-path batch routes", () => {
   });
 
   it("accepts a source batch payload with added lines", async () => {
-    const payload = { sourceBatchId: 7, lines: [{ ingredientId: 2, qtyBase: "25" }], salePriceRwf: "120" };
+    const payload = { sourceBatchId: 7, lines: [{ ingredientId: 2, qtyBase: "25" }] };
     const response = await (await agentFor("admin")).post("/api/v1/production").send(payload);
     expect(response.status).toBe(201);
     expect(vi.mocked(logBatch).mock.calls[0]?.[1]).toMatchObject(payload);
@@ -48,11 +48,12 @@ describe("two-path batch routes", () => {
     expect((await (await agentFor("alimentation")).post("/api/v1/production").send({ sourceBatchId: 7 })).status).toBe(403);
   });
 
-  it("rejects negative or over-precise sale prices", async () => {
+  it("rejects negative or over-precise per-output prices", async () => {
     const agent = await agentFor("admin");
-    expect((await agent.post("/api/v1/production").send({ sourceBatchId: 7, salePriceRwf: "-5" })).status).toBe(400);
-    expect((await agent.post("/api/v1/production").send({ sourceBatchId: 7, salePriceRwf: "10.999" })).status).toBe(400);
-    expect((await agent.post("/api/v1/production").send({ sourceBatchId: 7, salePriceRwf: "10.99" })).status).toBe(201);
+    const payload = (priceRwf: string) => ({ sourceBatchId: 7, outputs: [{ productId: 1, units: 2, priceRwf }] });
+    expect((await agent.post("/api/v1/production").send(payload("-5"))).status).toBe(400);
+    expect((await agent.post("/api/v1/production").send(payload("10.999"))).status).toBe(400);
+    expect((await agent.post("/api/v1/production").send(payload("10.99"))).status).toBe(201);
   });
 
   it("lets admin and worker edit only the batch date", async () => {
@@ -85,5 +86,43 @@ describe("two-path batch routes", () => {
     expect(admin.body.profitRwf).toBe("475");
     expect(worker.body).not.toHaveProperty("profitRwf");
     expect(worker.body.batchDate).toBe("2026-11-23");
+  });
+});
+
+const productFirstPayload = {
+  templateId: 3,
+  outputs: [{ productId: 1, units: 2 }, { productId: 2, units: 3 }]
+};
+
+describe("product-first batch routes", () => {
+  it("rejects the removed sale tier field", async () => {
+    const response = await (await agentFor("admin")).post("/api/v1/production")
+      .send({ ...productFirstPayload, saleTierId: 2 });
+    expect(response.status).toBe(400);
+  });
+
+  it("lets workers log a batch but hides profit and expected sale", async () => {
+    const worker = await (await agentFor("worker")).post("/api/v1/production").send(productFirstPayload);
+    expect(worker.status).toBe(201);
+    expect(worker.body).toMatchObject({ batchId: 8, warnings: [] });
+    expect(worker.body).not.toHaveProperty("profitRwf");
+    expect(worker.body).not.toHaveProperty("expectedSaleRwf");
+    const admin = await (await agentFor("admin")).post("/api/v1/production").send(productFirstPayload);
+    expect(admin.body).toMatchObject({ profitRwf: "3500", expectedSaleRwf: "4500" });
+  });
+
+  it("guards product-first batch creation by role", async () => {
+    expect((await request(appFor("admin")).post("/api/v1/production").send(productFirstPayload)).status).toBe(401);
+    expect((await (await agentFor("alimentation")).post("/api/v1/production").send(productFirstPayload)).status).toBe(403);
+  });
+
+  it("accepts per-output price overrides but rejects negative prices", async () => {
+    const agent = await agentFor("admin");
+    expect((await agent.post("/api/v1/production").send({
+      ...productFirstPayload, outputs: [{ productId: 1, units: 2, priceRwf: "1600" }]
+    })).status).toBe(201);
+    expect((await agent.post("/api/v1/production").send({
+      ...productFirstPayload, outputs: [{ productId: 1, units: 2, priceRwf: "-5" }]
+    })).status).toBe(400);
   });
 });

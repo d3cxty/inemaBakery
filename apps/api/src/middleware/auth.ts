@@ -63,9 +63,9 @@ export function requireRole(...roles: Role[]): RequestHandler {
 
 export function stripCostFields(payload: unknown, role: Role): unknown {
   const sensitiveKeys = role === "alimentation"
-    ? new Set(["unitCostRwf", "unit_cost_at_move_rwf", "totalCostRwf", "marginPct", "grossProfit", "profit", "profitRwf", "cost", "ingredientCostRwf", "overheadCostRwf", "totalProductionCostRwf", "purchasePriceRwf", "unitCost", "overrideUnitCost", "overrideUnitCostRwf", "lineCostRwfSnapshot", "unitCostRwfSnapshot", "overrideUnitCostRwfSnapshot", "unsoldValue"])
+    ? new Set(["unitCostRwf", "unit_cost_at_move_rwf", "totalCostRwf", "marginPct", "grossProfit", "profit", "profitRwf", "expectedSaleRwf", "cost", "ingredientCostRwf", "overheadCostRwf", "totalProductionCostRwf", "purchasePriceRwf", "unitCost", "overrideUnitCost", "overrideUnitCostRwf", "lineCostRwfSnapshot", "unitCostRwfSnapshot", "overrideUnitCostRwfSnapshot", "unsoldValue"])
     : role === "worker"
-      ? new Set(["marginPct", "grossProfit", "profit", "profitRwf", "revenue", "margin"])
+      ? new Set(["marginPct", "grossProfit", "profit", "profitRwf", "expectedSaleRwf", "revenue", "margin"])
       : null;
   if (sensitiveKeys === null) return payload;
   if (Array.isArray(payload)) return payload.map((item) => stripCostFields(item, role));

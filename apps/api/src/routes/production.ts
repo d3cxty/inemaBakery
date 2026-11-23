@@ -22,7 +22,11 @@ const lineSchema = z.object({
   overrideUnitCostRwf: decimalString.nullable().optional(),
   note: z.string().max(200).nullable().optional()
 });
-const outputSchema = z.object({ tierId: z.number().int().positive(), units: z.number().int().positive() });
+const outputSchema = z.object({
+  productId: z.number().int().positive(),
+  units: z.number().int().positive(),
+  priceRwf: moneyString.nullable().optional()
+});
 const modeSchema = z.enum(["default", "inline_override", "custom", "reverse_calculator"]);
 const previewSchema = z.object({
   body: empty,
@@ -31,6 +35,7 @@ const previewSchema = z.object({
 });
 const batchFields = z.object({
   mode: modeSchema.optional(),
+  templateId: z.number().int().positive().optional(),
   sourceBatchId: z.number().int().positive().optional(),
   recipeId: z.number().int().positive().optional(),
   productId: z.number().int().positive().optional(),
@@ -38,17 +43,13 @@ const batchFields = z.object({
   scale: decimalString.optional(),
   targetUnits: z.number().int().positive().optional(),
   overheadCostRwf: decimalString.optional(),
-  saleTierId: z.number().int().positive().optional(),
-  salePriceRwf: moneyString.nullable().optional(),
-  saleUnits: z.number().int().nonnegative().optional(),
-  saveAsTemplate: z.boolean().optional(),
   lines: z.array(lineSchema).optional(),
   outputs: z.array(outputSchema).optional()
-}).refine((body) => Boolean(body.sourceBatchId || body.recipeId || body.productId), {
-  message: "Choose a product, a recipe or a previous batch", path: ["sourceBatchId"]
-}).refine((body) => !body.sourceBatchId || (!body.recipeId && !body.productId), {
-  message: "Use one batch path at a time", path: ["sourceBatchId"]
-}).refine((body) => Boolean(body.sourceBatchId || body.recipeId) || ((body.lines?.length ?? 0) > 0 && (body.outputs?.length ?? 0) > 0), {
+}).strict().refine((body) => Boolean(body.templateId || body.sourceBatchId || body.recipeId || body.productId), {
+  message: "Choose a product, a template, a recipe or a previous batch", path: ["templateId"]
+}).refine((body) => [body.templateId, body.sourceBatchId, body.recipeId, body.productId].filter(Boolean).length <= 1, {
+  message: "Use one batch path at a time", path: ["templateId"]
+}).refine((body) => Boolean(body.templateId || body.sourceBatchId || body.recipeId) || ((body.lines?.length ?? 0) > 0 && (body.outputs?.length ?? 0) > 0), {
   message: "A new batch needs lines and outputs", path: ["lines"]
 });
 const batchSchema = z.object({ body: batchFields, params: empty, query: empty });
@@ -76,8 +77,10 @@ export function productionRouter(db: ReturnType<typeof createDb>["db"]) {
     response.json(stripCostFields(preview, request.user?.role ?? "worker"));
   } catch (error) { next(error); } });
   router.post("/", validate(batchSchema), async (request, response, next) => {
-    try { response.status(201).json(await logBatch(db, { ...request.body, actorUserId: request.user?.id ?? null })); }
-    catch (error) { next(error); }
+    try {
+      const result = await logBatch(db, { ...request.body, actorUserId: request.user?.id ?? null });
+      response.status(201).json(stripCostFields(result, request.user?.role ?? "worker"));
+    } catch (error) { next(error); }
   });
   router.get("/", async (request, response, next) => { try {
     response.json(stripCostFields(await listProductionBatches(db), request.user?.role ?? "worker"));

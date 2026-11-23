@@ -1,8 +1,12 @@
-import { batchCost, batchProfit, deriveDeliveryStatus, type DeliveryStatus } from "@inema/domain";
+import { batchCost, batchSaleSummary, deriveDeliveryStatus, type DeliveryStatus } from "@inema/domain";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import type { createDb } from "../db/client.js";
-import { ingredients, productTiers, products, productionBatchItems, productionBatchOutputs, productionBatches, productionRequests, recipeItems, recipeYields, recipes, shopTransfers, stockMovements } from "../db/schema.js";
+import {
+  batchTemplateItems, batchTemplateOutputs, batchTemplates,
+  ingredients, productTiers, products, productionBatchItems, productionBatchOutputs, productionBatches,
+  productionRequests, recipeItems, recipeYields, recipes, shopTransfers, stockMovements
+} from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
 type TransactionDb = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -10,30 +14,37 @@ type BatchDb = Db | TransactionDb;
 export type BatchMode = "default" | "inline_override" | "custom" | "reverse_calculator";
 export type Shortfall = { ingredientId: number; name: string; need: string; have: string };
 export type BatchLineInput = { ingredientId: number; qtyBase: string; overrideUnitCostRwf?: string | null; note?: string | null };
+export type BatchOutputInput = { productId?: number | null; tierId?: number | null; units: number; priceRwf?: string | null };
 export type BatchPayload = {
-  recipeId?: number;
+  templateId?: number;
   sourceBatchId?: number;
+  recipeId?: number;
   productId?: number;
   batchDate?: string;
   scale?: string;
   targetUnits?: number;
   baseRecipeUnits?: number;
   overheadCostRwf?: string;
-  saleTierId?: number;
-  salePriceRwf?: string | null;
-  saleUnits?: number;
   lines?: BatchLineInput[];
-  outputs?: Array<{ tierId: number; units: number }>;
-  saveAsTemplate?: boolean;
+  outputs?: BatchOutputInput[];
   actorUserId?: number | null;
 };
-export type SaleSnapshot = { saleTierId: number | null; salePriceRwf: string | null; saleUnits: number; profitRwf: string | null };
+export type SaleSnapshot = {
+  expectedSaleRwf: string | null;
+  profitRwf: string | null;
+  saleUnits: number;
+  outputs: Array<{ productId: number; units: number; priceRwf: string | null }>;
+};
 export class InsufficientStockError extends Error {
   code = "INSUFFICIENT_STOCK";
   constructor(public shortfalls: Shortfall[]) { super("Insufficient stock"); }
 }
 
 export type TransferInfo = { id: number; tierId: number; unitsSent: number; status: "pending" | "confirmed"; confirmedAt: string | Date | null };
+
+function validation(message: string, status = 400) {
+  return Object.assign(new Error(message), { code: "VALIDATION_ERROR", status });
+}
 
 function normalizeLine(line: BatchLineInput) {
   return {
@@ -48,28 +59,6 @@ export function mergeBatchLines(base: BatchLineInput[], additions: BatchLineInpu
   const lines = new Map(base.map((line) => [line.ingredientId, normalizeLine(line)]));
   for (const line of additions) lines.set(line.ingredientId, normalizeLine(line));
   return [...lines.values()];
-}
-
-export function resolveSaleSnapshot(input: {
-  outputs: Array<{ tierId: number; units: number }>;
-  tierPriceRwf?: string | null;
-  salePriceRwf?: string | null;
-  saleTierId?: number | null;
-  saleUnits?: number;
-  totalCostRwf: string;
-}): SaleSnapshot {
-  const outputUnits = input.outputs.reduce((sum, output) => sum.plus(output.units), new Decimal(0));
-  const saleUnits = input.saleUnits ?? (input.outputs.length ? outputUnits.toNumber() : 0);
-  const salePriceRwf = input.salePriceRwf !== undefined && input.salePriceRwf !== null
-    ? input.salePriceRwf
-    : input.tierPriceRwf ?? null;
-  const profit = batchProfit({ salePriceRwf, units: saleUnits, totalCostRwf: input.totalCostRwf });
-  return {
-    saleTierId: input.saleTierId ?? input.outputs[0]?.tierId ?? null,
-    salePriceRwf,
-    saleUnits,
-    profitRwf: profit === null ? null : profit.toDecimalPlaces(2).toString()
-  };
 }
 
 export function deriveBatchOutputs(yields: Array<{ tierId: number; units: number }>, scale: string) {
@@ -98,7 +87,7 @@ export function resolveBatchLines(mode: BatchMode, recipeLines: Array<{ ingredie
   let scale = new Decimal(payload.scale ?? "1");
   if (mode === "reverse_calculator") {
     const baseUnits = new Decimal(payload.baseRecipeUnits ?? 0);
-    if (!payload.targetUnits || payload.targetUnits <= 0 || baseUnits.lte(0)) throw Object.assign(new Error("Reverse calculator requires targetUnits and positive baseRecipeUnits"), { code: "VALIDATION_ERROR", status: 400 });
+    if (!payload.targetUnits || payload.targetUnits <= 0 || baseUnits.lte(0)) throw validation("Reverse calculator requires targetUnits and positive baseRecipeUnits");
     scale = new Decimal(payload.targetUnits).dividedBy(baseUnits);
   }
 
@@ -114,18 +103,39 @@ export function resolveBatchLines(mode: BatchMode, recipeLines: Array<{ ingredie
   });
 }
 
+async function tierProductId(db: BatchDb, tierId: number | null | undefined) {
+  if (!tierId) return null;
+  const [tier] = await db.select().from(productTiers).where(eq(productTiers.id, tierId));
+  return tier?.productId ?? null;
+}
+
 async function buildBatchPlan(db: BatchDb, mode: BatchMode, input: BatchPayload, lock = false) {
-  const path = input.sourceBatchId ? "source" : input.recipeId ? "recipe" : "scratch";
+  const path = input.templateId ? "template" : input.sourceBatchId ? "source" : input.recipeId ? "recipe" : "scratch";
   let productId: number;
   let recipeId: number | null = null;
   let overheadCostRwf = "0";
   let baseLines: BatchLineInput[] = [];
-  let baseOutputs: Array<{ tierId: number | null; units: number }> = [];
+  let baseOutputs: BatchOutputInput[] = [];
   let baseRecipeUnits = 0;
 
-  if (path === "source") {
+  if (path === "template") {
+    const [template] = await db.select().from(batchTemplates).where(eq(batchTemplates.id, input.templateId!));
+    if (!template) throw validation("Template not found", 404);
+    const [items, outputs] = await Promise.all([
+      db.select().from(batchTemplateItems).where(eq(batchTemplateItems.templateId, template.id)),
+      db.select().from(batchTemplateOutputs).where(eq(batchTemplateOutputs.templateId, template.id))
+    ]);
+    const lines = items.filter((item) => item.templateId === template.id);
+    const rows = outputs.filter((output) => output.templateId === template.id);
+    if (!rows.length) throw validation("Template has no outputs", 409);
+    productId = input.productId ?? rows[0].productId;
+    overheadCostRwf = template.overheadCostRwf;
+    baseLines = lines.map((item) => ({ ingredientId: item.ingredientId, qtyBase: item.qtyBase, note: item.note }));
+    baseOutputs = rows.map((output) => ({ productId: output.productId, units: output.units }));
+    baseRecipeUnits = rows.reduce((sum, output) => sum + output.units, 0);
+  } else if (path === "source") {
     const [source] = await db.select().from(productionBatches).where(eq(productionBatches.id, input.sourceBatchId!));
-    if (!source) throw Object.assign(new Error("Previous batch not found"), { code: "NOT_FOUND", status: 404 });
+    if (!source) throw validation("Previous batch not found", 404);
     const [items, outputs] = await Promise.all([
       db.select().from(productionBatchItems).where(eq(productionBatchItems.batchId, source.id)),
       db.select().from(productionBatchOutputs).where(eq(productionBatchOutputs.batchId, source.id))
@@ -133,12 +143,15 @@ async function buildBatchPlan(db: BatchDb, mode: BatchMode, input: BatchPayload,
     productId = source.productId;
     recipeId = source.recipeId ?? null;
     overheadCostRwf = source.overheadCostRwf;
-    baseLines = items.map((item) => ({ ingredientId: item.ingredientId, qtyBase: item.qtyBase, overrideUnitCostRwf: item.overrideUnitCostRwfSnapshot, note: item.note }));
-    baseOutputs = outputs.map((output) => ({ tierId: output.tierId, units: output.units }));
+    baseLines = items.filter((item) => item.batchId === source.id)
+      .map((item) => ({ ingredientId: item.ingredientId, qtyBase: item.qtyBase, overrideUnitCostRwf: item.overrideUnitCostRwfSnapshot, note: item.note }));
+    // Legacy outputs are converted through the tier -> product mapping frozen by migration 0005.
+    baseOutputs = outputs.filter((output) => output.batchId === source.id)
+      .map((output) => ({ productId: output.productId, tierId: output.tierId, units: output.units }));
     baseRecipeUnits = source.saleUnits ?? baseOutputs.reduce((sum, output) => sum + output.units, 0);
   } else if (path === "recipe") {
     const [recipe] = await db.select().from(recipes).where(eq(recipes.id, input.recipeId!));
-    if (!recipe) throw new Error("Recipe not found");
+    if (!recipe) throw validation("Recipe not found", 404);
     const [items, yields] = await Promise.all([
       db.select().from(recipeItems).where(eq(recipeItems.recipeId, recipe.id)),
       db.select().from(recipeYields).where(eq(recipeYields.recipeId, recipe.id))
@@ -146,34 +159,42 @@ async function buildBatchPlan(db: BatchDb, mode: BatchMode, input: BatchPayload,
     productId = recipe.productId;
     recipeId = recipe.id;
     overheadCostRwf = recipe.overheadCostRwf;
-    baseLines = items;
-    baseOutputs = deriveBatchOutputs(yields, mode === "reverse_calculator" && recipe.baseRecipeUnits > 0
-      ? new Decimal(input.targetUnits ?? 0).dividedBy(recipe.baseRecipeUnits).toString()
-      : mode === "inline_override" ? "1" : input.scale ?? "1");
+    baseLines = items.filter((item) => item.recipeId === recipe.id);
+    const scaled = deriveBatchOutputs(yields.filter((yieldRow) => yieldRow.recipeId === recipe.id),
+      mode === "reverse_calculator" && recipe.baseRecipeUnits > 0
+        ? new Decimal(input.targetUnits ?? 0).dividedBy(recipe.baseRecipeUnits).toString()
+        : mode === "inline_override" ? "1" : input.scale ?? "1");
+    baseOutputs = await Promise.all(scaled.map(async (row) => ({
+      tierId: row.tierId, units: row.units, productId: await tierProductId(db, row.tierId)
+    })));
     baseRecipeUnits = recipe.baseRecipeUnits;
   } else {
-    if (!input.productId) throw Object.assign(new Error("Choose a product or a previous batch"), { code: "VALIDATION_ERROR", status: 400 });
+    if (!input.productId) throw validation("Choose a product or a template");
     productId = input.productId;
     overheadCostRwf = input.overheadCostRwf ?? "0";
-    baseRecipeUnits = input.saleUnits ?? 0;
+    baseRecipeUnits = 0;
   }
 
   const [product] = await db.select().from(products).where(eq(products.id, productId));
-  if (!product) throw Object.assign(new Error("Product not found"), { code: "VALIDATION_ERROR", status: 400 });
+  if (!product) throw validation("Product not found");
 
   const resolved = path === "source"
     ? mergeBatchLines(baseLines, input.lines ?? [])
     : path === "scratch"
       ? (input.lines ?? []).map(normalizeLine)
       : resolveBatchLines(mode, baseLines, mode === "reverse_calculator" ? { ...input, baseRecipeUnits } : input);
-  const outputs = input.outputs?.length ? input.outputs : baseOutputs;
-  const saleTierId = input.saleTierId ?? outputs[0]?.tierId ?? null;
-  let tierPriceRwf: string | null = null;
-  if (saleTierId) {
-    const [tier] = await db.select().from(productTiers).where(eq(productTiers.id, saleTierId));
-    if (!tier || tier.productId !== productId) throw Object.assign(new Error("Sale tier does not belong to this product"), { code: "VALIDATION_ERROR", status: 400 });
-    tierPriceRwf = tier.priceRwf;
-  }
+
+  const rawOutputs = input.outputs?.length ? input.outputs : baseOutputs;
+  const outputIds = [...new Set(rawOutputs.map((output) => output.productId).filter((id): id is number => Boolean(id)))];
+  const outputProducts = outputIds.length ? await db.select().from(products).where(inArray(products.id, outputIds)) : [];
+  const productById = new Map(outputProducts.map((row) => [row.id, row]));
+  const outputs = await Promise.all(rawOutputs.map(async (output) => {
+    const resolvedId = output.productId ?? await tierProductId(db, output.tierId);
+    if (!resolvedId || !productById.has(resolvedId)) throw validation("Output product not found");
+    const row = productById.get(resolvedId)!;
+    const priceRwf = output.priceRwf !== undefined && output.priceRwf !== null ? output.priceRwf : row.priceRwf ?? null;
+    return { productId: resolvedId, tierId: output.tierId ?? null, units: output.units, priceRwf };
+  }));
 
   const ids = [...new Set(resolved.map((line) => line.ingredientId))];
   if (lock && ids.length && typeof db.execute === "function") {
@@ -198,15 +219,16 @@ async function buildBatchPlan(db: BatchDb, mode: BatchMode, input: BatchPayload,
     const unitCost = effective === null ? null : new Decimal(effective);
     return { ingredientId: line.ingredientId, qtyBase: new Decimal(line.qtyBase), unitCost, lineCost: unitCost === null ? null : new Decimal(line.qtyBase).times(unitCost) };
   });
-  const snapshot = resolveSaleSnapshot({
-    outputs: outputs.flatMap((output) => output.tierId === null ? [] : [{ tierId: output.tierId, units: output.units }]),
-    saleTierId,
-    tierPriceRwf,
-    salePriceRwf: input.salePriceRwf,
-    saleUnits: input.saleUnits,
-    totalCostRwf: cost.totalCost.toDecimalPlaces(2).toString()
-  });
-  const dbMode: "default" | "override" | "custom" | "reverse" = path === "recipe"
+
+  const totalCostRwf = cost.totalCost.toDecimalPlaces(2).toString();
+  const summary = batchSaleSummary(outputs.map((output) => ({ priceRwf: output.priceRwf, units: output.units })), totalCostRwf);
+  const snapshot: SaleSnapshot = {
+    expectedSaleRwf: summary.expectedSaleRwf,
+    profitRwf: summary.profitRwf,
+    saleUnits: outputs.reduce((sum, output) => sum + output.units, 0),
+    outputs: outputs.map((output) => ({ productId: output.productId, units: output.units, priceRwf: output.priceRwf }))
+  };
+  const dbMode: "default" | "override" | "custom" | "reverse" = path === "recipe" || path === "template"
     ? mode === "inline_override" ? "override" : mode === "reverse_calculator" ? "reverse" : mode
     : "custom";
   return { product, recipeId, dbMode, resolved, outputs, byId, warnings, cost, lines, overheadCostRwf, snapshot, baseRecipeUnits };
@@ -222,6 +244,7 @@ export async function previewBatch(db: Db, mode: BatchMode, payload: BatchPayloa
     complete: plan.cost.complete,
     missingIngredientIds: plan.cost.missingIngredientIds,
     warnings: plan.warnings,
+    outputs: plan.snapshot.outputs,
     sale: plan.snapshot
   };
 }
@@ -247,20 +270,23 @@ export async function listProductionBatches(db: Db) {
 
 export async function getProductionBatch(db: Db, batchId: number) {
   const [batch] = await db.select().from(productionBatches).where(eq(productionBatches.id, batchId));
-  if (!batch) throw Object.assign(new Error("Production batch not found"), { code: "NOT_FOUND", status: 404 });
+  if (!batch) throw validation("Production batch not found", 404);
   const [items, outputs] = await Promise.all([
     db.select().from(productionBatchItems).where(eq(productionBatchItems.batchId, batchId)),
     db.select().from(productionBatchOutputs).where(eq(productionBatchOutputs.batchId, batchId))
   ]);
   const ingredientIds = [...new Set(items.map((item) => item.ingredientId))];
   const tierIds = [...new Set(outputs.map((output) => output.tierId).filter((id): id is number => id !== null))];
-  const [ingredientRows, tierRows, transferRows] = await Promise.all([
+  const productIds = [...new Set(outputs.map((output) => output.productId).filter((id): id is number => id !== null))];
+  const [ingredientRows, tierRows, productRows, transferRows] = await Promise.all([
     ingredientIds.length ? db.select().from(ingredients).where(inArray(ingredients.id, ingredientIds)) : Promise.resolve([]),
     tierIds.length ? db.select().from(productTiers).where(inArray(productTiers.id, tierIds)) : Promise.resolve([]),
+    productIds.length ? db.select().from(products).where(inArray(products.id, productIds)) : Promise.resolve([]),
     db.select().from(shopTransfers).where(eq(shopTransfers.batchId, batchId))
   ]);
   const ingredientById = new Map(ingredientRows.map((row) => [row.id, row]));
   const tierById = new Map(tierRows.map((row) => [row.id, row]));
+  const productById = new Map(productRows.map((row) => [row.id, row]));
   const [withDelivery] = attachDeliveryInfo([batch], transferRows);
   return {
     ...withDelivery,
@@ -268,7 +294,12 @@ export async function getProductionBatch(db: Db, batchId: number) {
       const ingredient = ingredientById.get(item.ingredientId);
       return { ...item, name: ingredient?.name ?? "Unknown ingredient", baseUnit: ingredient?.baseUnit ?? "gram" };
     }),
-    outputs: outputs.map((output) => ({ ...output, label: output.tierId === null ? "Unknown tier" : tierById.get(output.tierId)?.label ?? "Unknown tier" }))
+    outputs: outputs.map((output) => ({
+      ...output,
+      label: output.productId
+        ? productById.get(output.productId)?.name ?? "Unknown product"
+        : output.tierId !== null ? tierById.get(output.tierId)?.label ?? "Unknown tier" : "Unknown product"
+    }))
   };
 }
 
@@ -276,42 +307,24 @@ export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode 
   const mode = input.mode ?? "default";
   return db.transaction(async (tx) => {
     const plan = await buildBatchPlan(tx, mode, input, true);
-    let recipeId = plan.recipeId;
-
-    if (input.saveAsTemplate) {
-      const templateName = `${plan.product.name} template ${input.batchDate ?? new Date().toISOString().slice(0, 10)}`.slice(0, 120);
-      const [template] = await tx.insert(recipes).values({
-        productId: plan.product.id, name: templateName, overheadLabel: "Overhead",
-        overheadCostRwf: plan.overheadCostRwf,
-        baseRecipeUnits: plan.baseRecipeUnits || plan.snapshot.saleUnits || 0,
-        actorUserId: input.actorUserId ?? null
-      }).returning();
-      recipeId = template.id;
-      if (plan.resolved.length) {
-        await tx.insert(recipeItems).values(plan.resolved.map((line) => ({
-          recipeId: template.id, ingredientId: line.ingredientId, qtyBase: line.qtyBase,
-          overrideUnitCostRwf: line.overrideUnitCostRwf, note: line.note, actorUserId: input.actorUserId ?? null
-        })));
-      }
-      if (plan.outputs.length) {
-        await tx.insert(recipeYields).values(plan.outputs.flatMap((output) => output.tierId === null ? [] : [{
-          recipeId: template.id, tierId: output.tierId, units: output.units, actorUserId: input.actorUserId ?? null
-        }]));
-      }
-    }
 
     const [batch] = await tx.insert(productionBatches).values({
-      batchDate: input.batchDate ?? new Date().toISOString().slice(0, 10), recipeId, productId: plan.product.id,
+      batchDate: input.batchDate ?? new Date().toISOString().slice(0, 10), recipeId: plan.recipeId, productId: plan.product.id,
       mode: plan.dbMode, ingredientCostRwf: plan.cost.ingredientCost.toDecimalPlaces(2).toString(),
       overheadCostRwf: plan.overheadCostRwf, totalProductionCostRwf: plan.cost.totalCost.toDecimalPlaces(2).toString(),
-      costComplete: plan.cost.complete, saleTierId: plan.snapshot.saleTierId,
-      salePriceRwf: plan.snapshot.salePriceRwf, saleUnits: plan.snapshot.saleUnits, profitRwf: plan.snapshot.profitRwf,
+      costComplete: plan.cost.complete,
+      saleTierId: null,
+      salePriceRwf: null,
+      saleUnits: plan.snapshot.saleUnits,
+      expectedSaleRwf: plan.snapshot.expectedSaleRwf,
+      profitRwf: plan.snapshot.profitRwf,
       actorUserId: input.actorUserId ?? null
     }).returning();
 
     if (plan.outputs.length) {
       await tx.insert(productionBatchOutputs).values(plan.outputs.map((output) => ({
-        ...output, batchId: batch.id, actorUserId: input.actorUserId ?? null
+        batchId: batch.id, productId: output.productId, tierId: output.tierId,
+        priceRwfSnapshot: output.priceRwf, units: output.units, actorUserId: input.actorUserId ?? null
       })));
     }
 
@@ -334,13 +347,13 @@ export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode 
         currentStock: new Decimal(ingredient?.currentStock ?? "0").minus(qty).toString(), actorUserId: input.actorUserId ?? null, updatedAt: new Date()
       }).where(eq(ingredients.id, item.ingredientId));
     }
-    return { batchId: batch.id, warnings: plan.warnings };
+    return { batchId: batch.id, warnings: plan.warnings, expectedSaleRwf: plan.snapshot.expectedSaleRwf, profitRwf: plan.snapshot.profitRwf };
   });
 }
 
 export async function updateBatchDate(db: Db, batchId: number, batchDate: string, actorUserId: number | null = null) {
   const [updated] = await db.update(productionBatches).set({ batchDate, actorUserId }).where(eq(productionBatches.id, batchId)).returning();
-  if (!updated) throw Object.assign(new Error("Production batch not found"), { code: "NOT_FOUND", status: 404 });
+  if (!updated) throw validation("Production batch not found", 404);
   return updated;
 }
 
@@ -354,6 +367,6 @@ export async function deleteBatch(db: Db, batchId: number) {
     throw Object.assign(new Error("Batch has transfers, requests or stock history and cannot be deleted"), { code: "CONFLICT", status: 409 });
   }
   const [deleted] = await db.delete(productionBatches).where(eq(productionBatches.id, batchId)).returning();
-  if (!deleted) throw Object.assign(new Error("Production batch not found"), { code: "NOT_FOUND", status: 404 });
+  if (!deleted) throw validation("Production batch not found", 404);
   return deleted;
 }
