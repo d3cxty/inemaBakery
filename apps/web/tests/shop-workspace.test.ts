@@ -11,17 +11,22 @@ describe("shop workspace", () => {
     expect(getShopSections("admin").map((section) => section.href)).toEqual(["/requests", "/transfers", "/shop/stock"]);
   });
 
-  it("builds end-of-day rows with separate counts and no revenue", () => {
-    expect(buildEndOfDayPayload("2026-11-22", "", "", [{ tierId: 11, unsoldUnits: 0, leftoverUnits: 2, wastageUnits: 0 }])).toEqual({
+  it("builds end-of-day rows keyed by productId with separate counts and no revenue", () => {
+    expect(buildEndOfDayPayload("2026-11-22", "", "", [{ productId: 11, unsoldUnits: 0, leftoverUnits: 2, wastageUnits: 0 }])).toEqual({
       date: "2026-11-22", countedCashRwf: "0", countedMomoRwf: "0",
-      rows: [{ tierId: 11, unsoldUnits: 0, leftoverUnits: 2, wastageUnits: 0 }]
+      rows: [{ productId: 11, unsoldUnits: 0, leftoverUnits: 2, wastageUnits: 0 }]
     });
   });
 
-  it("totals sold units without counting missing prices as zero sales", () => {
-    const tiers = [{ id: 1, priceRwf: "1500" }, { id: 2, priceRwf: null }];
-    expect(calculateSalesTotal(tiers, { 1: 2, 2: 9 })).toBe("3000");
-    expect(calculateSalesTotal(tiers, {})).toBe("0");
+  it("totals sold units from two product prices", () => {
+    const products = [{ id: 1, priceRwf: "300" }, { id: 2, priceRwf: "500" }];
+    expect(calculateSalesTotal(products, { 1: 2, 2: 3 })).toBe("2100");
+    expect(calculateSalesTotal(products, {})).toBe("0");
+  });
+
+  it("does not count missing product prices as zero sales", () => {
+    const products = [{ id: 1, priceRwf: "1500" }, { id: 2, priceRwf: null }];
+    expect(calculateSalesTotal(products, { 1: 2, 2: 9 })).toBe("3000");
   });
 
   it("accepts empty counted amounts as zero but rejects malformed amounts", () => {

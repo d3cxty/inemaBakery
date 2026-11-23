@@ -14,12 +14,20 @@ describe("request tracking UI", () => {
     expect(getRequestStatusLabel("cancelled")).toBe("Cancelled");
   });
 
-  it("uses name pickers and a batch picker when creating and fulfilling", () => {
+  it("uses product and batch pickers when creating and fulfilling", () => {
     expect(page).toContain("<NameSelect");
     expect(page).toContain("copy.requests.chooseBatch");
     expect(page).toContain('method: "PATCH"');
     expect(page).toContain("batchId:");
     expect(page).toContain("getRequestStatusLabel(row.status)");
+    expect(page).not.toContain("toTierOptions");
+    expect(page).not.toContain("copy.form.tier");
+    expect(page).not.toContain("tierId:");
+  });
+
+  it("posts a product-keyed request with no legacy tier field", () => {
+    expect(page).toContain("productId: Number(productId), quantity: Number(quantity)");
+    expect(page).not.toContain("tierId: Number(tierId)");
   });
 
   it("shows linked batch and delivery information after fulfilment", () => {

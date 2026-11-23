@@ -6,17 +6,20 @@ const webRoot = resolve(__dirname, "..");
 const source = (path: string) => readFileSync(resolve(webRoot, path), "utf8");
 
 describe("transfer and shop stock labels", () => {
-  it("shows product and tier names on transfer cards", () => {
+  it("shows product names on transfer cards without treating transfers as revenue", () => {
     const transfers = source("src/app/transfers/page.tsx");
-    expect(transfers).toContain("row.tierLabel");
     expect(transfers).toContain("row.productName");
+    expect(transfers).not.toContain("row.tierLabel");
     expect(transfers).not.toContain("Tier ${row.tierId}");
     expect(transfers).toContain("copy.screens.transferNoRevenue");
+    expect(transfers).not.toContain("revenue");
     expect(transfers).toContain('role === "alimentation" || role === "admin"');
   });
 
-  it("uses the shop balance fields returned by the API", () => {
+  it("uses product rows and the product balance fields returned by the API", () => {
     const stock = source("src/app/shop/stock/page.tsx");
+    expect(stock).toContain('apiFetch<Product[]>("/products")');
+    expect(stock).toContain("/shop/balance/${product.id}");
     expect(stock).toContain("sent: number");
     expect(stock).toContain("sold: number");
     expect(stock).toContain("unsoldOrWasted: number");

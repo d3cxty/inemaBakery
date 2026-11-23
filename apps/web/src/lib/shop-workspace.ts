@@ -3,7 +3,7 @@ import type { PublicRole } from "../components/app-shell";
 import { copy } from "./copy";
 
 export type ShopSection = { label: string; href: string };
-export type EndOfDayCountRow = { tierId: number; unsoldUnits: number; leftoverUnits: number; wastageUnits: number };
+export type EndOfDayCountRow = { productId: number; unsoldUnits: number; leftoverUnits: number; wastageUnits: number };
 export type EndOfDayPayload = {
   date: string;
   countedCashRwf: string;
@@ -12,9 +12,9 @@ export type EndOfDayPayload = {
   rows: EndOfDayCountRow[];
 };
 
-export function calculateSalesTotal(tiers: Array<{ id: number; priceRwf: string | null }>, counts: Record<number, number>): string {
-  return tiers.reduce(
-    (sum, tier) => tier.priceRwf === null ? sum : sum.plus(new Decimal(counts[tier.id] ?? 0).times(tier.priceRwf)),
+export function calculateSalesTotal(products: Array<{ id: number; priceRwf: string | null }>, counts: Record<number, number>): string {
+  return products.reduce(
+    (sum, product) => product.priceRwf === null ? sum : sum.plus(new Decimal(counts[product.id] ?? 0).times(product.priceRwf)),
     new Decimal(0)
   ).toString();
 }

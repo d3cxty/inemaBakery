@@ -7,11 +7,11 @@ import { DateNav, EmptyState, ErrorState, QtyStepper, SegmentedControl, Skeleton
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { formatMoney } from "../../lib/format";
-import { tierLabel } from "../../lib/options";
+import { formatProductPrice } from "../../lib/options";
 import { buildEndOfDayPayload, calculateSalesTotal, canRecordSales, getShopSections, isValidCount } from "../../lib/shop-workspace";
 
-type Tier = { id: number; label: string; productName?: string | null; priceRwf: string | null };
-type SavedSale = { tierId: number; unitsSold: number; paymentMethod: string };
+type Product = { id: number; name: string; priceRwf: string | null };
+type SavedSale = { productId: number; unitsSold: number; paymentMethod: string };
 type Reconciliation = { expected: string; counted: string; variance: string };
 type EndCount = { unsoldUnits: number; leftoverUnits: number; wastageUnits: number };
 
@@ -24,7 +24,7 @@ const paymentMethods = [
 export default function ShopPage() {
   const [role, setRole] = useState<PublicRole | null>(null);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [tiers, setTiers] = useState<Tier[] | null>(null);
+  const [products, setProducts] = useState<Product[] | null>(null);
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [method, setMethod] = useState<(typeof paymentMethods)[number]["value"]>("cash");
   const [endCounts, setEndCounts] = useState<Record<number, EndCount>>({});
@@ -46,13 +46,13 @@ export default function ShopPage() {
     const auth = await apiFetch<{ user: { role: PublicRole } }>("/auth/me");
     setRole(auth.user.role);
     if (canRecordSales(auth.user.role)) {
-      const [loadedTiers, saved] = await Promise.all([
-        apiFetch<Tier[]>("/products/tiers"),
+      const [loadedProducts, saved] = await Promise.all([
+        apiFetch<Product[]>("/products"),
         apiFetch<SavedSale[]>(`/shop/sales?date=${date}`)
       ]);
-      setTiers(loadedTiers);
+      setProducts(loadedProducts);
       const nextCounts: Record<number, number> = {};
-      for (const row of saved) nextCounts[row.tierId] = row.unitsSold;
+      for (const row of saved) nextCounts[row.productId] = row.unitsSold;
       setCounts(nextCounts);
       await refreshReconciliation();
     }
@@ -75,21 +75,25 @@ export default function ShopPage() {
     setToast("");
   };
 
-  const setCount = (tierId: number, value: number) => setCounts({ ...counts, [tierId]: value });
+  const setCount = (productId: number, value: number) => setCounts({ ...counts, [productId]: value });
 
-  const setEndCount = (tierId: number, field: keyof EndCount, value: number) => {
-    const current = endCounts[tierId] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 };
-    setEndCounts({ ...endCounts, [tierId]: { ...current, [field]: value } });
+  const setEndCount = (productId: number, field: keyof EndCount, value: number) => {
+    const current = endCounts[productId] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 };
+    setEndCounts({ ...endCounts, [productId]: { ...current, [field]: value } });
   };
 
   const saveSales = async () => {
+    if (missingPriceCounted) {
+      setError(copy.screens.priceMissingSales);
+      return;
+    }
     setSaving(true);
     try {
       await apiFetch(`/shop/sales/day/${date}`, {
         method: "PUT",
         body: JSON.stringify({
-          rows: (tiers ?? []).filter((tier) => (counts[tier.id] ?? 0) > 0).map((tier) => ({
-            tierId: tier.id, unitsSold: counts[tier.id], paymentMethod: method
+          rows: (products ?? []).filter((product) => (counts[product.id] ?? 0) > 0).map((product) => ({
+            productId: product.id, unitsSold: counts[product.id], paymentMethod: method
           }))
         })
       });
@@ -106,9 +110,9 @@ export default function ShopPage() {
     setSaving(true);
     try {
       if (!isValidCount(countedCash) || !isValidCount(countedMomo)) throw new Error(copy.screens.countInvalid);
-      const payload = buildEndOfDayPayload(date, countedCash, countedMomo, (tiers ?? []).map((tier) => ({
-        tierId: tier.id,
-        ...(endCounts[tier.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 })
+      const payload = buildEndOfDayPayload(date, countedCash, countedMomo, (products ?? []).map((product) => ({
+        productId: product.id,
+        ...(endCounts[product.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 })
       })), reason);
       await apiFetch("/shop/end-of-day", { method: "POST", body: JSON.stringify(payload) });
       await refreshReconciliation();
@@ -120,7 +124,8 @@ export default function ShopPage() {
     }
   };
 
-  const revenue = calculateSalesTotal(tiers ?? [], counts);
+  const revenue = calculateSalesTotal(products ?? [], counts);
+  const missingPriceCounted = (products ?? []).some((product) => product.priceRwf === null && (counts[product.id] ?? 0) > 0);
   const sections = role === null ? [] : getShopSections(role);
 
   return (
@@ -146,24 +151,24 @@ export default function ShopPage() {
                   if (selected) setMethod(selected.value);
                 }}
               />
-              {tiers === null ? <Skeleton className="h-24" /> : tiers.length === 0 ? <EmptyState icon="product" message={copy.screens.noTiers} /> : (
+              {products === null ? <Skeleton className="h-24" /> : products.length === 0 ? <EmptyState icon="product" message={copy.form.noProducts} /> : (
                 <div className="grid gap-2">
-                  {tiers.map((tier) => (
-                    <article key={tier.id} className="flex min-h-20 items-center gap-3 rounded-xl border border-mist p-3">
+                  {products.map((product) => (
+                    <article key={product.id} className="flex min-h-20 flex-wrap items-center gap-3 rounded-xl border border-mist p-3">
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{tierLabel(tier)}</span>
-                        <span className="text-sm text-ink-muted">{tier.priceRwf === null ? copy.priceMissing : formatMoney(tier.priceRwf)}</span>
+                        <span className="block break-words font-medium">{product.name}</span>
+                        <span className="text-sm text-ink-muted">{formatProductPrice(product.priceRwf)}</span>
                       </span>
-                      <QtyStepper value={counts[tier.id] ?? 0} onChange={(value) => setCount(tier.id, value)} />
+                      <QtyStepper value={counts[product.id] ?? 0} onChange={(value) => setCount(product.id, value)} />
                     </article>
                   ))}
                 </div>
               )}
             </section>
             <StickyActionBar>
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-tabular">{formatMoney(revenue)}</span>
-                <button type="button" className="min-h-12 rounded-xl bg-leaf px-5 text-surface disabled:opacity-60" disabled={saving || tiers === null} onClick={() => void saveSales()}>{copy.actions.save} {copy.screens.recordSales}</button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-tabular">{missingPriceCounted ? copy.priceMissing : formatMoney(revenue)}</span>
+                <button type="button" className="min-h-12 rounded-xl bg-leaf px-5 text-surface disabled:opacity-60" disabled={saving || products === null || missingPriceCounted} onClick={() => void saveSales()}>{copy.actions.save} {copy.screens.recordSales}</button>
               </div>
             </StickyActionBar>
 
@@ -177,22 +182,22 @@ export default function ShopPage() {
                 </div>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                <label className="grid gap-1 text-sm"><span>{copy.screens.countedCash}</span><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} /></label>
-                <label className="grid gap-1 text-sm"><span>{copy.screens.countedMomo}</span><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={countedMomo} onChange={(event) => setCountedMomo(event.target.value)} /></label>
+                <label className="grid gap-1 text-sm"><span>{copy.screens.countedCash}</span><input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-3" inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} /></label>
+                <label className="grid gap-1 text-sm"><span>{copy.screens.countedMomo}</span><input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-3" inputMode="decimal" value={countedMomo} onChange={(event) => setCountedMomo(event.target.value)} /></label>
               </div>
-              <label className="grid gap-1 text-sm"><span>{copy.form.reasonLabel}</span><input className="min-h-12 rounded-xl border border-mist px-3" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-              {tiers === null ? null : tiers.length === 0 ? null : (
+              <label className="grid gap-1 text-sm"><span>{copy.form.reasonLabel}</span><input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-3" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+              {products === null ? null : products.length === 0 ? null : (
                 <div className="grid gap-2">
-                  {tiers.map((tier) => {
-                    const countsForTier = endCounts[tier.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 };
+                  {products.map((product) => {
+                    const countsForProduct = endCounts[product.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 };
                     return (
-                      <div key={tier.id} className="rounded-xl border border-mist p-3">
-                        <p className="font-medium">{tierLabel(tier)}</p>
-                        <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                      <div key={product.id} className="min-w-0 rounded-xl border border-mist p-3">
+                        <p className="break-words font-medium">{product.name}</p>
+                        <div className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
                           {(["unsoldUnits", "leftoverUnits", "wastageUnits"] as const).map((field) => (
-                            <label key={field} className="grid gap-1">
+                            <label key={field} className="grid min-w-0 gap-1">
                               <span className="text-ink-muted">{field === "unsoldUnits" ? copy.screens.unsold : field === "leftoverUnits" ? copy.screens.leftover : copy.screens.wastage}</span>
-                              <input className="min-h-12 rounded-xl border border-mist px-2" inputMode="numeric" min="0" value={countsForTier[field]} onChange={(event) => setEndCount(tier.id, field, Math.max(0, Number(event.target.value) || 0))} />
+                              <input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-2" inputMode="numeric" min="0" value={countsForProduct[field]} onChange={(event) => setEndCount(product.id, field, Math.max(0, Number(event.target.value) || 0))} />
                             </label>
                           ))}
                         </div>

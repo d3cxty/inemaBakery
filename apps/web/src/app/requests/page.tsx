@@ -8,23 +8,20 @@ import { BottomSheet, EmptyState, ErrorState, InputRow, NameSelect, Skeleton, St
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { getDeliveryLabel } from "../../lib/delivery";
-import { toNameOptions, toTierOptions } from "../../lib/options";
+import { toNameOptions } from "../../lib/options";
 import { getRequestStatusLabel } from "../../lib/requests";
 
 type RequestRow = {
   id: number;
   productId: number;
-  tierId: number;
   quantity: number;
   status: string;
   notes?: string | null;
   productName: string | null;
-  tierLabel: string | null;
   fulfilledBatchId: number | null;
   deliveryStatus: DeliveryStatus | null;
 };
 type ProductRow = { id: number; name: string };
-type TierRow = { id: number; productId: number; productName?: string | null; label: string };
 type BatchRow = { id: number; batchDate: string; deliveryStatus: DeliveryStatus };
 
 function statusTone(status: string): "ok" | "low" | "missing" | "incomplete" | "pending" {
@@ -43,7 +40,6 @@ function statusToast(status: string): string {
 export default function RequestsPage() {
   const [rows, setRows] = useState<RequestRow[] | null>(null);
   const [products, setProducts] = useState<ProductRow[]>([]);
-  const [tiers, setTiers] = useState<TierRow[]>([]);
   const [batches, setBatches] = useState<BatchRow[]>([]);
   const [role, setRole] = useState<PublicRole>("alimentation");
   const [error, setError] = useState("");
@@ -51,7 +47,6 @@ export default function RequestsPage() {
   const createSheet = useDisclosure();
   const fulfillSheet = useDisclosure();
   const [productId, setProductId] = useState("");
-  const [tierId, setTierId] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [notes, setNotes] = useState("");
   const [fulfillingId, setFulfillingId] = useState<number | null>(null);
@@ -60,15 +55,13 @@ export default function RequestsPage() {
   const load = () => apiFetch<{ user: { role: PublicRole } }>("/auth/me").then(async (auth) => {
     setRole(auth.user.role);
     const bakery = auth.user.role === "worker" || auth.user.role === "admin";
-    const [requestRows, productRows, tierRows, batchRows] = await Promise.all([
+    const [requestRows, productRows, batchRows] = await Promise.all([
       apiFetch<RequestRow[]>("/production-requests"),
       apiFetch<ProductRow[]>("/products"),
-      apiFetch<TierRow[]>("/products/tiers"),
       bakery ? apiFetch<BatchRow[]>("/production") : Promise.resolve([] as BatchRow[])
     ]);
     setRows(requestRows);
     setProducts(productRows);
-    setTiers(tierRows);
     setBatches(batchRows);
   }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
 
@@ -90,7 +83,7 @@ export default function RequestsPage() {
   };
 
   const createRequest = async () => {
-    if (!productId || !tierId || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
+    if (!productId || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
       setError(copy.requests.createInvalid);
       return;
     }
@@ -98,11 +91,10 @@ export default function RequestsPage() {
     try {
       await apiFetch("/production-requests", {
         method: "POST",
-        body: JSON.stringify({ productId: Number(productId), tierId: Number(tierId), quantity: Number(quantity), notes: notes || null })
+        body: JSON.stringify({ productId: Number(productId), quantity: Number(quantity), notes: notes || null })
       });
       createSheet.onClose();
       setProductId("");
-      setTierId("");
       setQuantity("1");
       setNotes("");
       setToast(copy.requests.created);
@@ -128,7 +120,6 @@ export default function RequestsPage() {
     await patchStatus(fulfillingId, { status: "fulfilled", batchId: Number(batchId) });
   };
 
-  const tierOptions = toTierOptions(tiers.filter((tier) => tier.productId === Number(productId)));
   const batchOptions = toNameOptions(batches.map((batch) => ({
     id: batch.id,
     label: `Batch ${batch.id} · ${batch.batchDate} · ${getDeliveryLabel(batch.deliveryStatus)}`
@@ -156,11 +147,11 @@ export default function RequestsPage() {
             ) : rows.map((row) => (
               <article key={row.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{row.productName ?? copy.requests.unknownProduct} · {row.tierLabel ?? copy.requests.unknownTier}</span>
+                  <span className="min-w-0 break-words font-medium">{row.productName ?? copy.requests.unknownProduct}</span>
                   <StatusBadge status={statusTone(row.status)} label={getRequestStatusLabel(row.status)} />
                 </div>
                 <p className="text-sm text-ink-muted">{copy.requests.requestLabel} {row.id} · {row.quantity} {copy.production.units}</p>
-                {row.notes ? <p className="text-sm">{row.notes}</p> : null}
+                {row.notes ? <p className="break-words text-sm">{row.notes}</p> : null}
                 {row.fulfilledBatchId !== null ? (
                   <div className="rounded-xl bg-flour p-3 text-sm">
                     <p>{copy.requests.delivery}: {getDeliveryLabel(row.deliveryStatus)}</p>
@@ -188,10 +179,7 @@ export default function RequestsPage() {
       <BottomSheet open={createSheet.open} title={copy.requests.create} onClose={createSheet.onClose}>
         <div className="grid gap-4">
           <InputRow label={copy.form.product}>
-            <NameSelect ariaLabel={copy.form.product} placeholder={copy.form.chooseProduct} value={productId} onChange={(value) => { setProductId(value); setTierId(""); }} options={toNameOptions(products)} />
-          </InputRow>
-          <InputRow label={copy.form.tier}>
-            <NameSelect ariaLabel={copy.form.tier} placeholder={copy.form.chooseTier} value={tierId} onChange={setTierId} options={tierOptions} />
+            <NameSelect ariaLabel={copy.form.product} placeholder={copy.form.chooseProduct} value={productId} onChange={setProductId} options={toNameOptions(products)} />
           </InputRow>
           <InputRow label={copy.requests.quantity}>
             <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} />

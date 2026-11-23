@@ -11,8 +11,7 @@ type Transfer = {
   id: number;
   batchId: number;
   productionRequestId: number | null;
-  tierId: number;
-  tierLabel: string | null;
+  productId: number | null;
   productName: string | null;
   unitsSent: number;
   confirmedAt?: string | null;
@@ -53,7 +52,7 @@ export default function TransfersPage() {
               rows.map((row) => (
                 <article key={row.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{row.productName ?? copy.requests.unknownProduct} · {row.tierLabel ?? copy.requests.unknownTier}</span>
+                    <span className="min-w-0 break-words font-medium">{row.productName ?? copy.requests.unknownProduct}</span>
                     <StatusBadge status={row.confirmedAt ? "ok" : "pending"} label={row.confirmedAt ? copy.transfers.confirmed : copy.transfers.pending} />
                   </div>
                   <p className="font-tabular">{copy.transfers.batch} {row.batchId} · {row.unitsSent} units</p>
