@@ -25,12 +25,12 @@ describe("batch delivery UI", () => {
     expect(source("src/app/production/page.tsx")).toContain("getDeliveryLabel(row.deliveryStatus)");
   });
 
-  it("gates the send sheet by role and posts batch, tier and units", () => {
+  it("gates the send sheet by role and posts batch, product and units", () => {
     const detail = source("src/app/production/[id]/page.tsx");
     expect(detail).toContain("canSendTransfer(role)");
     expect(detail).toContain('apiFetch("/shop-transfers"');
     expect(detail).toContain("batchId,");
-    expect(detail).toContain("tierId: selected.tierId");
+    expect(detail).toContain("productId: selected.productId");
     expect(detail).toContain("unitsSent: units");
     expect(detail).toContain("getDeliveryLabel(batch.deliveryStatus)");
     expect(detail).toContain('"/auth/me"');

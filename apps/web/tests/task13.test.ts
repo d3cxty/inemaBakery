@@ -57,8 +57,8 @@ describe("Task 13 role-safe core screens", () => {
     expect(prices).toContain("/ingredients/prices/import?preview=true");
     expect(prices).toContain("/ingredients/prices/import?preview=false");
     expect(stock).toContain("role === \"admin\"");
-    expect(production).toContain("saveAsTemplate");
-    expect(production).toContain("checked={saveAsTemplate}");
+    expect(production).toContain("copy.production.useTemplate");
+    expect(production).toContain("outputsFromTemplate(template.outputs)");
     expect(products).toContain('apiFetch(`/products/${editing.id}`, { method: "PATCH"');
     expect(products).toContain("<ProductForm");
   });

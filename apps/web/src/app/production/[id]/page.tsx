@@ -8,18 +8,17 @@ import { PageHeader, StickyActionBar, type PublicRole } from "../../../component
 import { Icon } from "../../../components/icons";
 import { BottomSheet, EmptyState, ErrorState, InputRow, QtyStepper, Skeleton, StatusBadge, Toast, useDisclosure } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
-import { batchProfitSummary } from "../../../lib/batch-form";
+import { batchOutputSummary, formatBatchProfit, type ProductPriceRow } from "../../../lib/batch-form";
 import { copy } from "../../../lib/copy";
 import { canSendTransfer, getDeliveryLabel } from "../../../lib/delivery";
 import { formatMoney, formatQuantity } from "../../../lib/format";
-import { tierLabel } from "../../../lib/options";
 import { getRequestStatusLabel } from "../../../lib/requests";
 
 type BaseUnit = "gram" | "piece" | "fraction" | "flat";
-type Output = { tierId: number; label: string; units: number };
-type TierCatalogRow = { id: number; label: string; productName?: string | null };
-type Transfer = { id: number; tierId: number; unitsSent: number; confirmedAt: string | null };
-type LinkedRequest = { id: number; status: string; quantity: number; productName: string | null; tierLabel: string | null; fulfilledBatchId?: number | null };
+type Product = ProductPriceRow & { name: string };
+type Output = { productId: number; label: string; units: number; priceRwfSnapshot?: string | null };
+type Transfer = { id: number; productId: number | null; unitsSent: number; confirmedAt: string | null };
+type LinkedRequest = { id: number; status: string; quantity: number; productName: string | null; fulfilledBatchId?: number | null };
 type Batch = {
   id: number;
   batchDate: string;
@@ -27,9 +26,6 @@ type Batch = {
   totalProductionCostRwf?: string;
   costComplete: boolean;
   deliveryStatus: DeliveryStatus;
-  saleTierId?: number | null;
-  salePriceRwf?: string | null;
-  saleUnits?: number | null;
   profitRwf?: string | null;
   items: Array<{ ingredientId: number; name: string; baseUnit: BaseUnit; qtyBase: string; lineCostRwfSnapshot?: string | null }>;
   outputs: Output[];
@@ -47,8 +43,8 @@ export default function ProductionDetailPage() {
   const params = useParams<{ id: string }>();
   const [batch, setBatch] = useState<Batch | null>(null);
   const [role, setRole] = useState<PublicRole>("alimentation");
+  const [products, setProducts] = useState<Product[]>([]);
   const [linkedRequests, setLinkedRequests] = useState<LinkedRequest[]>([]);
-  const [tierProductNames, setTierProductNames] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Output | null>(null);
   const [units, setUnits] = useState(0);
@@ -61,21 +57,19 @@ export default function ProductionDetailPage() {
   const batchId = Number(params.id);
   const isAdmin = role === "admin";
 
-  const outputLabel = (output: Output) => tierLabel({ id: output.tierId, label: output.label, productName: tierProductNames[output.tierId] });
-
   const load = () => {
     setBatch(null);
     return Promise.all([
       apiFetch<Batch>(`/production/${params.id}`),
       apiFetch<{ user: { role: PublicRole } }>("/auth/me"),
       apiFetch<LinkedRequest[]>("/production-requests"),
-      apiFetch<TierCatalogRow[]>("/products/tiers")
+      apiFetch<Product[]>("/products")
     ])
-      .then(([detail, auth, requests, tiers]) => {
+      .then(([detail, auth, requests, productRows]) => {
         setBatch(detail);
         setRole(auth.user.role);
+        setProducts(productRows);
         setLinkedRequests(requests.filter((request) => request.fulfilledBatchId === batchId));
-        setTierProductNames(Object.fromEntries(tiers.map((tier) => [tier.id, tier.productName ?? ""])));
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
   };
@@ -83,7 +77,7 @@ export default function ProductionDetailPage() {
   useEffect(() => { void load(); }, [params.id]);
 
   const available = selected
-    ? remainingUnits(selected.units, batch?.transfers.filter((transfer) => transfer.tierId === selected.tierId) ?? [])
+    ? remainingUnits(selected.units, batch?.transfers.filter((transfer) => transfer.productId === selected.productId) ?? [])
     : 0;
 
   const openSheet = (output: Output) => {
@@ -102,13 +96,13 @@ export default function ProductionDetailPage() {
         method: "POST",
         body: JSON.stringify({
           batchId,
-          tierId: selected.tierId,
+          productId: selected.productId,
           unitsSent: units
         })
       });
       sheet.onClose();
       setSelected(null);
-      setToast(copy.delivery.transferSaved);
+      setToast(copy.transfers.saved);
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : copy.screens.retryLoad);
@@ -149,11 +143,7 @@ export default function ProductionDetailPage() {
     }
   };
 
-  const profit = batch ? batchProfitSummary({ profitRwf: batch.profitRwf, salePriceRwf: batch.salePriceRwf, saleUnits: batch.saleUnits }) : null;
-  const saleTierLabel = batch ? (() => {
-    const output = batch.outputs.find((entry) => entry.tierId === batch.saleTierId);
-    return output ? outputLabel(output) : copy.production.unknownTier;
-  })() : copy.production.unknownTier;
+  const expectedSale = batch ? batchOutputSummary(batch.outputs, products) : null;
 
   return (
     <section>
@@ -184,12 +174,19 @@ export default function ProductionDetailPage() {
               {isAdmin && batch.totalProductionCostRwf ? <p className="mt-1 font-heading text-2xl font-tabular">{formatMoney(batch.totalProductionCostRwf)}</p> : null}
             </div>
 
-            {isAdmin && profit ? (
+            {expectedSale ? (
+              <div className="rounded-xl border border-mist bg-surface p-4">
+                <p className="text-sm text-ink-muted">{copy.production.expectedSale}</p>
+                <p className="mt-1 font-heading text-2xl font-tabular">{expectedSale.expectedSale}</p>
+                <p className="mt-1 text-sm text-ink-muted">{copy.production.expectedSaleHint}</p>
+              </div>
+            ) : null}
+
+            {isAdmin && batch.profitRwf ? (
               <div className="rounded-xl border border-mist bg-surface p-4">
                 <p className="text-sm text-ink-muted">{copy.production.profitLabel}</p>
-                <p className="mt-1 font-heading text-2xl font-tabular">{profit.profit}</p>
-                <p className="mt-2 text-sm text-ink-muted">{copy.production.saleTier}: {saleTierLabel} · {copy.production.salePrice}: {profit.salePrice} · {copy.production.saleUnits}: {profit.saleUnits}</p>
-                <p className="mt-1 text-sm text-ink-muted">{copy.production.frozenProfitHint}</p>
+                <p className="mt-1 font-heading text-2xl font-tabular">{formatBatchProfit(batch.profitRwf)}</p>
+                <p className="mt-2 text-sm text-ink-muted">{copy.production.frozenProfitHint}</p>
               </div>
             ) : null}
 
@@ -198,7 +195,7 @@ export default function ProductionDetailPage() {
                 <h2 className="font-heading text-xl">{copy.production.linkedRequest}</h2>
                 {linkedRequests.map((request) => (
                   <div key={request.id} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-mist bg-surface p-3">
-                    <span>{request.productName ?? copy.requests.unknownProduct} · {request.tierLabel ?? copy.requests.unknownTier} · {request.quantity} {copy.production.units}</span>
+                    <span>{request.productName ?? copy.requests.unknownProduct} · {request.quantity} {copy.production.units}</span>
                     <span className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={request.status === "cancelled" ? "missing" : request.status === "fulfilled" ? "ok" : "pending"} label={getRequestStatusLabel(request.status)} />
                       <Link href="/requests" className="min-h-12 content-center text-leaf underline">{copy.production.viewRequest}</Link>
@@ -223,8 +220,8 @@ export default function ProductionDetailPage() {
             <div className="grid gap-2">
               <h2 className="font-heading text-xl">{copy.production.outputs}</h2>
               {batch.outputs.length === 0 ? <EmptyState icon="product" message={copy.production.noOutputs} /> : batch.outputs.map((output) => (
-                <div key={output.tierId} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-mist bg-surface px-4 py-2">
-                  <span>{outputLabel(output)}</span>
+                <div key={output.productId} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-mist bg-surface px-4 py-2">
+                  <span>{output.label || copy.requests.unknownProduct}</span>
                   <span className="flex items-center gap-3">
                     <span className="font-tabular">{output.units} {copy.production.units}</span>
                     {canSendTransfer(role) ? (
@@ -244,8 +241,8 @@ export default function ProductionDetailPage() {
                   <div key={transfer.id} className="grid min-h-16 gap-1 rounded-xl border border-mist bg-surface p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{(() => {
-                        const output = batch.outputs.find((entry) => entry.tierId === transfer.tierId);
-                        return output ? outputLabel(output) : `${copy.production.unknownTier} ${transfer.tierId}`;
+                        const output = batch.outputs.find((entry) => entry.productId === transfer.productId);
+                        return output ? output.label || copy.requests.unknownProduct : copy.requests.unknownProduct;
                       })()}</span>
                       <StatusBadge status={transfer.confirmedAt ? "ok" : "pending"} label={transfer.confirmedAt ? copy.transfers.confirmed : copy.transfers.pending} />
                     </div>
@@ -258,7 +255,7 @@ export default function ProductionDetailPage() {
         ) : null}
       </div>
       <StickyActionBar><Link href="/production/new" className="flex min-h-12 items-center justify-center rounded-xl bg-leaf text-surface">{copy.production.anotherBatch}</Link></StickyActionBar>
-      <BottomSheet open={sheet.open} title={selected ? `${copy.delivery.sendToShop}: ${outputLabel(selected)}` : copy.delivery.sendToShop} onClose={sheet.onClose}>
+      <BottomSheet open={sheet.open} title={selected ? `${copy.delivery.sendToShop}: ${selected.label || copy.requests.unknownProduct}` : copy.delivery.sendToShop} onClose={sheet.onClose}>
         <p className="mb-3 text-sm text-ink-muted">{copy.screens.transferNoRevenue}</p>
         <div className="grid gap-2">
           <span className="text-sm font-medium">{copy.delivery.unitsToSend}</span>

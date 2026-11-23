@@ -6,9 +6,10 @@ const webRoot = resolve(__dirname, "..");
 const source = (path: string) => readFileSync(resolve(webRoot, path), "utf8");
 
 describe("Task 6 batch and product UI", () => {
-  it("offers exactly two batch paths", () => {
+  it("offers template, previous-batch and scratch paths", () => {
     const page = source("src/app/production/new/page.tsx");
-    expect(page).toContain("options={[copy.production.previousBatch, copy.production.fromScratch]}");
+    expect(page).toContain("options={[copy.production.useTemplate, copy.production.previousBatch, copy.production.fromScratch]}");
+    expect(page).toContain("copy.production.useTemplate");
     expect(page).toContain("copy.production.previousBatch");
     expect(page).toContain("copy.production.fromScratch");
     expect(page).not.toContain("Default base batch");
@@ -24,10 +25,12 @@ describe("Task 6 batch and product UI", () => {
 
   it("shows the frozen snapshot profit only to admins on batch detail", () => {
     const page = source("src/app/production/[id]/page.tsx");
-    expect(page).toContain("batchProfitSummary({ profitRwf: batch.profitRwf, salePriceRwf: batch.salePriceRwf, saleUnits: batch.saleUnits })");
-    expect(page).toContain("{isAdmin && profit ? (");
+    expect(page).toContain("batchOutputSummary(batch.outputs, products)");
+    expect(page).toContain("expectedSale.expectedSale");
+    expect(page).toContain("{isAdmin && batch.profitRwf ? (");
+    expect(page).toContain("formatBatchProfit(batch.profitRwf)");
     expect(page).toContain("copy.production.frozenProfitHint");
-    expect(page).not.toContain("batch.outputs.find((output) => output.tierId === batch.saleTierId)?.priceRwf");
+    expect(page).not.toContain("batch.saleTierId");
   });
 
   it("hides batch cost and profit data from non-admin roles", () => {
@@ -101,10 +104,10 @@ describe("Task 6 review fixes", () => {
     expect(page).toContain("if (requestId === previewRequestRef.current) setPreviewError(");
   });
 
-  it("copies the frozen sale price when reusing a batch", () => {
+  it("copies frozen output prices when reusing a batch", () => {
     const page = source("src/app/production/new/page.tsx");
-    expect(page).toContain("salePriceRwf?: string | null;");
-    expect(page).toContain("salePriceRwf: detail.salePriceRwf ?? undefined");
+    expect(page).toContain("priceRwfSnapshot?: string | null");
+    expect(page).toContain("...(output.priceRwfSnapshot ? { priceRwf: output.priceRwfSnapshot } : {})");
   });
 
   it("does not offer to edit or delete synthetic products", () => {
