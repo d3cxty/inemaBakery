@@ -12,31 +12,30 @@ describe("compact role navigation", () => {
     expect(getRoleNavigation("alimentation").primary.map((item) => item.href)).toEqual(["/", "/shop"]);
   });
 
-  it("puts product and recipe management in the mobile More sheet for bakery roles", () => {
+  it("puts product management in the mobile More sheet for bakery roles", () => {
     for (const role of ["admin", "worker"] as const) {
       const hrefs = getRoleNavigation(role).more.map((row) => "href" in row ? row.href : row.action);
       expect(hrefs).toContain("/products");
-      expect(hrefs).toContain("/recipes");
     }
   });
 
-  it("does not offer product or recipe management to alimentation", () => {
+  it("does not offer product management to alimentation", () => {
     const hrefs = getRoleNavigation("alimentation").more.map((row) => "href" in row ? row.href : row.action);
-
     expect(hrefs).not.toContain("/products");
-    expect(hrefs).not.toContain("/recipes");
   });
 
-  it("never links to the removed sales page or admin settings for staff", () => {
+  it("never links to the removed recipe or sales pages", () => {
     const rows = (role: "admin" | "worker" | "alimentation") => {
       const nav = getRoleNavigation(role);
       return [...nav.primary, ...nav.sections.flatMap((section) => section.items), ...nav.more];
     };
     for (const role of ["admin", "worker", "alimentation"] as const) {
-      expect(rows(role).some((row) => "href" in row && row.href === "/sales")).toBe(false);
+      const hrefs = rows(role).flatMap((row) => "href" in row ? [row.href] : []);
+      expect(hrefs).not.toContain("/recipes");
+      expect(hrefs).not.toContain("/sales");
     }
-    expect(getRoleNavigation("worker").more.map((row) => "href" in row ? row.href : row.action)).toEqual(["/recipes", "/products", "signOut"]);
-    expect(getRoleNavigation("admin").more.map((row) => row.label)).toEqual(["Products", "Recipes", "Reports", "Audit", "Users", "Settings", "Sign out"]);
+    expect(getRoleNavigation("worker").more.map((row) => "href" in row ? row.href : row.action)).toEqual(["/products", "signOut"]);
+    expect(getRoleNavigation("admin").more.map((row) => row.label)).toEqual(["Products", "Reports", "Audit", "Users", "Settings", "Sign out"]);
   });
 
   it("keeps bulk prices under admin Business and never under staff headings", () => {

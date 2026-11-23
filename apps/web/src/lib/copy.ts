@@ -25,7 +25,6 @@ export const copy = {
     shop: "Shop",
     business: "Business",
     account: "Account",
-    recipes: "Recipes",
     reports: "Reports",
     prices: "Prices",
     settings: "Settings",
@@ -137,8 +136,6 @@ export const copy = {
     tierSeparator: " — ",
     price: "Price (RWF)",
     effectiveDate: "Effective date",
-    standard: "Standard",
-    large: "Large",
     invalidTier: "Choose a product, a tier label and a price above zero.",
     tierHint: "Changing a tier price starts a new price version. Past sales keep their own price.",
     noTiers: "No price tiers yet. Add the first tier.",
@@ -146,6 +143,10 @@ export const copy = {
     tierDeleted: "Tier deleted",
     deleteTierConfirm: "Delete this price tier? Tiers with sales, outputs or transfers cannot be deleted.",
     keepTier: "Keep tier"
+  },
+  legacyTiers: {
+    standard: "Standard",
+    large: "Large"
   },
   production: {
     bake: "Bake",

@@ -82,7 +82,7 @@ describe("Task 6 batch and product UI", () => {
   it("links products in the role-aware navigation", () => {
     const shell = source("src/components/app-shell.tsx");
     expect(shell).toContain('href: "/products"');
-    expect(shell).toContain("[stock, bake, recipes, products]");
+    expect(shell).toContain("[stock, bake, products]");
   });
 });
 

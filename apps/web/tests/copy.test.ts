@@ -9,4 +9,12 @@ describe("centralized copy", () => {
     expect(copy.screens.endOfDay).toBe("End of day");
     expect(copy.form.rename).toBe("Rename");
   });
+
+  it("keeps product copy free of retired tier labels", () => {
+    expect(copy.products).not.toHaveProperty("standard");
+    expect(copy.products).not.toHaveProperty("large");
+    const productCopy = JSON.stringify(copy.products).toLowerCase();
+    expect(productCopy).not.toContain("standard");
+    expect(productCopy).not.toContain("large");
+  });
 });

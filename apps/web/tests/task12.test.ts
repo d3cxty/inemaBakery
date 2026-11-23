@@ -26,7 +26,7 @@ describe("Task 12 login and role-aware shell", () => {
     const labels = [...navigation.primary, ...navigation.sections.flatMap((section) => section.items), ...navigation.more].map((item) => item.label);
 
     expect(labels).toContain("Bake");
-    expect(labels).toContain("Recipes");
+    expect(labels).toContain("Products");
     expect(labels).not.toContain("Prices");
     expect(labels).not.toContain("All prices");
   });

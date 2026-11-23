@@ -16,7 +16,7 @@ type Product = { id: number; name: string; active?: boolean | null };
 type Tier = { id: number; productId?: number; productName?: string | null; label: string; priceRwf: string; effectiveDate?: string | null; active?: boolean | null };
 type TierDraft = { id?: number; productId: string; label: "Standard" | "Large"; priceRwf: string; effectiveDate: string };
 
-const labels = [copy.products.standard, copy.products.large] as const;
+const labels = [copy.legacyTiers.standard, copy.legacyTiers.large] as const;
 
 function tierForProduct(tier: Tier, product: Product): boolean {
   return tier.productId === product.id || (product.id === 0 && tier.productId === undefined && tier.productName === product.name);
@@ -71,7 +71,7 @@ export default function ProductsPage() {
     setTierDraft({
       id: tier?.id,
       productId: String(tier?.productId ?? product?.id ?? ""),
-      label: tier?.label === copy.products.large ? copy.products.large : copy.products.standard,
+      label: tier?.label === copy.legacyTiers.large ? copy.legacyTiers.large : copy.legacyTiers.standard,
       priceRwf: tier?.priceRwf ?? "",
       effectiveDate: tier?.effectiveDate ?? ""
     });
