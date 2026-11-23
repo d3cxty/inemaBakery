@@ -45,11 +45,11 @@
 - Produces schema columns: `products.priceRwf`, `productionBatches.expectedSaleRwf`, `productionBatchOutputs.productId/priceRwfSnapshot`, new tables `batchTemplates`, `batchTemplateItems`, `batchTemplateOutputs`; nullable `productId` on requests/transfers/shopStock/sales.
 - Migration maps legacy tiers → new product IDs: Sandwich Standard/Large → Sandwich; Chapati Standard → Capati; Pain Coupé Standard/Large → Paincoupe; Umundazi Standard → Amandazi small, Large → Amandazi big; Isambusa Standard → Isambusa; Cake Standard → Cake small, Large → Cake big.
 
-- [ ] **Step 1: Write failing domain tests** in `packages/domain/tests/profit.test.ts`: two outputs `1500×2` + `500×3` with cost `1000` ⇒ `{ expectedSaleRwf: "4500", profitRwf: "3500" }`; one null price ⇒ both `null`; zero units ⇒ `"0"` total and negative profit.
-- [ ] **Step 2:** Run `pnpm --filter @inema/domain test -- profit.test.ts`; confirm FAIL (`batchSaleSummary` missing).
-- [ ] **Step 3:** Implement `batchSaleSummary` in `packages/domain/src/profit.ts` and export from `index.ts`; add the schema columns/tables above and write migration `0005_products_first.sql` with the exact nine names and price backfill (`Amandazi ipaki` price null; Sandwich 1500, Paincoupe 1500, Capati 200, Isambusa 700, Amandazi small 200, Amandazi big 500, Cake small 300, Cake big 500). Rename existing product rows to owner names; never delete or rewrite legacy tier rows.
-- [ ] **Step 4:** Run `pnpm --filter @inema/domain test -- profit.test.ts`, `pnpm --filter @inema/api db:generate` and `pnpm --filter @inema/api test -- schema.test.ts`; all PASS.
-- [ ] **Step 5: Commit** `feat(products): add product prices, templates schema and sale summary`.
+- [x] **Step 1: Write failing domain tests** in `packages/domain/tests/profit.test.ts`: two outputs `1500×2` + `500×3` with cost `1000` ⇒ `{ expectedSaleRwf: "4500", profitRwf: "3500" }`; one null price ⇒ both `null`; zero units ⇒ `"0"` total and negative profit.
+- [x] **Step 2:** Run `pnpm --filter @inema/domain test -- profit.test.ts`; confirm FAIL (`batchSaleSummary` missing).
+- [x] **Step 3:** Implement `batchSaleSummary` in `packages/domain/src/profit.ts` and export from `index.ts`; add the schema columns/tables above and write migration `0005_products_first.sql` with the exact nine names and price backfill (`Amandazi ipaki` price null; Sandwich 1500, Paincoupe 1500, Capati 200, Isambusa 700, Amandazi small 200, Amandazi big 500, Cake small 300, Cake big 500). Rename existing product rows to owner names; never delete or rewrite legacy tier rows.
+- [x] **Step 4:** Run `pnpm --filter @inema/domain test -- profit.test.ts`, `pnpm --filter @inema/api db:generate` and `pnpm --filter @inema/api test -- schema.test.ts`; all PASS.
+- [x] **Step 5: Commit** `feat(products): add product prices, templates schema and sale summary`.
 
 ### Task 2: One product = one recipe API
 
@@ -61,11 +61,11 @@
 - Consumes: `products.priceRwf` from Task 1.
 - Produces: `GET /products` rows `{ id, name, active, priceRwf }`; `GET /products/:id` adds `{ ingredients: Array<{ ingredientId, qtyBase, note }>, overheadCostRwf }`; product create/update body `{ name, active?, priceRwf?: string|null, ingredients?: Array<{ ingredientId: number; qtyBase: string; note?: string }>, overheadCostRwf?: string }`; PATCH/DELETE remain admin-only.
 
-- [ ] **Step 1:** Add failing tests: create product with `priceRwf: "500"` and two BASE-unit ingredient lines, then GET detail and assert price + lines + overhead; PATCH price to null keeps "missing" semantics; worker POST/PATCH forbidden; unauth 401; invalid qty 400.
-- [ ] **Step 2:** Run those tests; confirm FAIL.
-- [ ] **Step 3:** Extend Zod product schema and services/routes; write product + recipe + lines in one DB transaction; keep old `/products/tiers` routes working internally but stop returning them from any product response; strip cost fields for non-admin via existing middleware.
-- [ ] **Step 4:** Run the three test files; PASS.
-- [ ] **Step 5: Commit** `feat(products): unify product, price and recipe editing`.
+- [x] **Step 1:** Add failing tests: create product with `priceRwf: "500"` and two BASE-unit ingredient lines, then GET detail and assert price + lines + overhead; PATCH price to null keeps "missing" semantics; worker POST/PATCH forbidden; unauth 401; invalid qty 400.
+- [x] **Step 2:** Run those tests; confirm FAIL.
+- [x] **Step 3:** Extend Zod product schema and services/routes; write product + recipe + lines in one DB transaction; keep old `/products/tiers` routes working internally but stop returning them from any product response; strip cost fields for non-admin via existing middleware.
+- [x] **Step 4:** Run the three test files; PASS.
+- [x] **Step 5: Commit** `feat(products): unify product, price and recipe editing`.
 
 ### Task 3: Named batch template API
 
@@ -77,11 +77,11 @@
 - Produces: `GET /batch-templates` → `[{ id, name, overheadCostRwf, lines, outputs: [{ productId, units }] }]`; `GET /batch-templates/:id`; admin-only POST/PATCH/DELETE with body `{ name, overheadCostRwf?, lines: [{ ingredientId, qtyBase, note? }], outputs: [{ productId, units }] }`.
 - Consumes: products from Task 2 for output validation.
 
-- [ ] **Step 1:** Write failing supertest suite: admin creates "Bread batch" with two outputs, GET round-trips it; worker GET allowed, worker POST forbidden, alimentation GET forbidden (403), unauth 401, duplicate name/empty outputs 400.
-- [ ] **Step 2:** Run it; confirm FAIL.
-- [ ] **Step 3:** Implement thin router + service with transaction and audit row; mount under `/api/v1`.
-- [ ] **Step 4:** Run suite; PASS.
-- [ ] **Step 5: Commit** `feat(batches): add named batch templates`.
+- [x] **Step 1:** Write failing supertest suite: admin creates "Bread batch" with two outputs, GET round-trips it; worker GET allowed, worker POST forbidden, alimentation GET forbidden (403), unauth 401, duplicate name/empty outputs 400.
+- [x] **Step 2:** Run it; confirm FAIL.
+- [x] **Step 3:** Implement thin router + service with transaction and audit row; mount under `/api/v1`.
+- [x] **Step 4:** Run suite; PASS.
+- [x] **Step 5: Commit** `feat(batches): add named batch templates`.
 
 ### Task 4: Batch logging without tiers, with frozen expected sale and profit
 
@@ -93,11 +93,11 @@
 - Consumes: `batchSaleSummary` (Task 1), template rows (Task 3).
 - Produces: batch body `{ templateId? | sourceBatchId? | productId?, lines?, outputs: [{ productId, units, priceRwf? }], overheadCostRwf?, batchDate? }`; no `saleTierId`/`saleUnits`/`salePriceRwf` in new writes; preview and detail include `{ expectedSaleRwf, profitRwf, outputs: [{ productId, units, priceRwfSnapshot }] }` for admin only; worker gets no profit/cost.
 
-- [ ] **Step 1:** Write failing tests: (a) template pick prefills lines+outputs in preview; (b) two outputs at 1500×2 and 500×3 give expected `4500`, profit `3500` with cost `1000`; (c) null output price ⇒ expected/profit null; (d) changing product price after save leaves frozen values unchanged; (e) `saleTierId` in body is rejected 400; (f) low stock warns 200; (g) worker post allowed but response has no profit; (h) unauth 401, alimentation 403.
-- [ ] **Step 2:** Run them; confirm FAIL.
-- [ ] **Step 3:** Rework `buildBatchPlan` to accept template path, resolve output prices from products unless overridden per batch, call `batchSaleSummary`, persist `expectedSaleRwf`, per-output snapshots and profit, keep legacy source-batch path reading old tier outputs by converting through the Task 1 map. Keep stock ledger transaction and warnings intact.
-- [ ] **Step 4:** Run production suites + full API suite (legacy tests updated to new payload shape); PASS.
-- [ ] **Step 5: Commit** `feat(batches): log by template with multi-output frozen sale and profit`.
+- [x] **Step 1:** Write failing tests: (a) template pick prefills lines+outputs in preview; (b) two outputs at 1500×2 and 500×3 give expected `4500`, profit `3500` with cost `1000`; (c) null output price ⇒ expected/profit null; (d) changing product price after save leaves frozen values unchanged; (e) `saleTierId` in body is rejected 400; (f) low stock warns 200; (g) worker post allowed but response has no profit; (h) unauth 401, alimentation 403.
+- [x] **Step 2:** Run them; confirm FAIL.
+- [x] **Step 3:** Rework `buildBatchPlan` to accept template path, resolve output prices from products unless overridden per batch, call `batchSaleSummary`, persist `expectedSaleRwf`, per-output snapshots and profit, keep legacy source-batch path reading old tier outputs by converting through the Task 1 map. Keep stock ledger transaction and warnings intact.
+- [x] **Step 4:** Run production suites + full API suite (legacy tests updated to new payload shape); PASS.
+- [x] **Step 5: Commit** `feat(batches): log by template with multi-output frozen sale and profit`.
 
 ### Task 5: Downstream flows use products, not tiers
 
@@ -108,11 +108,11 @@
 **Interfaces:**
 - Produces: requests/transfers/stock/sales accept and return `productId`; new rows also carry legacy `tierId: null` where the column is NOT NULL today; reads normalize to product IDs and names.
 
-- [ ] **Step 1:** Write failing tests for: request create with `productId`; transfer with `productId` never counted as revenue; end-of-day rows keyed by `productId`; sales record `unitPriceRwf` snapshot from product price; missing product price ⇒ 400 on sale, never 0; stock ledger unchanged; role guards unchanged.
-- [ ] **Step 2:** Run; confirm FAIL.
-- [ ] **Step 3:** Switch services/routes/Zod to product IDs, use backfilled columns for legacy reads, remove tier options from any response used by UI.
-- [ ] **Step 4:** Run the five suites; PASS.
-- [ ] **Step 5: Commit** `feat(shop): switch requests, transfers, stock and sales to products`.
+- [x] **Step 1:** Write failing tests for: request create with `productId`; transfer with `productId` never counted as revenue; end-of-day rows keyed by `productId`; sales record `unitPriceRwf` snapshot from product price; missing product price ⇒ 400 on sale, never 0; stock ledger unchanged; role guards unchanged.
+- [x] **Step 2:** Run; confirm FAIL.
+- [x] **Step 3:** Switch services/routes/Zod to product IDs, use backfilled columns for legacy reads, remove tier options from any response used by UI.
+- [x] **Step 4:** Run the five suites; PASS.
+- [x] **Step 5: Commit** `feat(shop): switch requests, transfers, stock and sales to products`.
 
 ### Task 6: Web copy, navigation and pickers
 
@@ -124,11 +124,11 @@
 - Consumes: `/products` rows with `priceRwf`.
 - Produces: `toProductOptions(products)` replacing `toTierOptions`; `copy.products` no longer has Standard/Large; nav has Products only; no recipes nav link; `formatProductPrice(priceRwf)` returns `copy.priceMissing` for null.
 
-- [ ] **Step 1:** Write failing tests: options show nine exact product names and no tiers; navigation has no `/recipes`; copy has no tier strings; role-safety unchanged.
-- [ ] **Step 2:** Run; confirm FAIL.
-- [ ] **Step 3:** Update helpers/copy/nav and remove `tierLabel` usages in shared code; keep deprecated helper only if a legacy page still compiles, delete once Task 9 lands.
-- [ ] **Step 4:** Run four suites; PASS.
-- [ ] **Step 5: Commit** `feat(ui): replace tier pickers with product pickers`.
+- [x] **Step 1:** Write failing tests: options show nine exact product names and no tiers; navigation has no `/recipes`; copy has no tier strings; role-safety unchanged.
+- [x] **Step 2:** Run; confirm FAIL.
+- [x] **Step 3:** Update helpers/copy/nav and remove `tierLabel` usages in shared code; keep deprecated helper only if a legacy page still compiles, delete once Task 9 lands.
+- [x] **Step 4:** Run four suites; PASS.
+- [x] **Step 5: Commit** `feat(ui): replace tier pickers with product pickers`.
 
 ### Task 7: Unified Products screen and template admin page
 
@@ -141,11 +141,11 @@
 - Consumes: Task 2 product endpoints, Task 3 template endpoints, Task 6 options.
 - Produces: `/products` edit sheet with name, price, ingredient lines and overhead in one form; `/recipes*` redirect to `/products`; `/templates` admin CRUD with named templates and pre-filled outputs.
 
-- [ ] **Step 1:** Write failing UI tests: product form submits name + price + two lines with `inputMode="decimal"`; missing price renders "price missing"; template page lists names, creates "Bread batch" with two outputs, admin-only; recipes path redirects.
-- [ ] **Step 2:** Run; confirm FAIL.
-- [ ] **Step 3:** Implement pages/forms using existing `BottomSheet`, `InputRow`, `NameSelect`, `StickyActionBar variant="sheet"` from Task 10; keep loading/empty/error states.
-- [ ] **Step 4:** Run new suites + `task6-ui.test.ts`; PASS.
-- [ ] **Step 5: Commit** `feat(ui): unify products and recipes, add template manager`.
+- [x] **Step 1:** Write failing UI tests: product form submits name + price + two lines with `inputMode="decimal"`; missing price renders "price missing"; template page lists names, creates "Bread batch" with two outputs, admin-only; recipes path redirects.
+- [x] **Step 2:** Run; confirm FAIL.
+- [x] **Step 3:** Implement pages/forms using existing `BottomSheet`, `InputRow`, `NameSelect`, `StickyActionBar variant="sheet"` from Task 10; keep loading/empty/error states.
+- [x] **Step 4:** Run new suites + `task6-ui.test.ts`; PASS.
+- [x] **Step 5: Commit** `feat(ui): unify products and recipes, add template manager`.
 
 ### Task 8: Batch logging and batch detail UI
 
@@ -157,11 +157,11 @@
 - Consumes: Task 4 API shape, Task 6 product options.
 - Produces: `BatchOutputInput = { productId: string; units: string; priceRwf?: string }`; form no sale tier; template/source selector by name; detail shows expected sale total and admin-only profit.
 
-- [ ] **Step 1:** Write failing tests: picking "Bread batch" pre-fills two outputs; changing units updates expected total via Decimal; missing price shows N/A; payload contains no `saleTierId`; detail shows profit `RWF 3,500` for admin and hides it for worker.
-- [ ] **Step 2:** Run; confirm FAIL.
-- [ ] **Step 3:** Rework form/payload/detail; show template names and previous batch dates; keep live conversions and low-stock warning; remove sale tier fields entirely.
-- [ ] **Step 4:** Run new suite + `production-delivery.test.ts`; PASS.
-- [ ] **Step 5: Commit** `feat(ui): log batches by template with priced multi-output`.
+- [x] **Step 1:** Write failing tests: picking "Bread batch" pre-fills two outputs; changing units updates expected total via Decimal; missing price shows N/A; payload contains no `saleTierId`; detail shows profit `RWF 3,500` for admin and hides it for worker.
+- [x] **Step 2:** Run; confirm FAIL.
+- [x] **Step 3:** Rework form/payload/detail; show template names and previous batch dates; keep live conversions and low-stock warning; remove sale tier fields entirely.
+- [x] **Step 4:** Run new suite + `production-delivery.test.ts`; PASS.
+- [x] **Step 5: Commit** `feat(ui): log batches by template with priced multi-output`.
 
 ### Task 9: Responsive shop and downstream screens
 
@@ -173,11 +173,11 @@
 - Consumes: Task 5 product-keyed API, Task 6 options.
 - Produces: product-keyed steppers/counts; `shop-workspace` helpers take products instead of tiers; layouts use `min-w-0`, `break-words`, `flex-wrap`, no fixed widths that overflow 360px.
 
-- [ ] **Step 1:** Write failing tests: sale total from two product prices; end-of-day rows keyed by productId; responsive source assertions (`min-w-0`, no `overflow-hidden` cutoff on labels, steppers in flex-wrap) for shop/stock; transfer never shown as revenue.
-- [ ] **Step 2:** Run; confirm FAIL.
-- [ ] **Step 3:** Update helpers and pages; keep saving/count semantics; verify 360px source constraints in tests (real device check remains owner's).
-- [ ] **Step 4:** Run four suites; PASS.
-- [ ] **Step 5: Commit** `fix(ui): make shop and downstream screens product-based and mobile-safe`.
+- [x] **Step 1:** Write failing tests: sale total from two product prices; end-of-day rows keyed by productId; responsive source assertions (`min-w-0`, no `overflow-hidden` cutoff on labels, steppers in flex-wrap) for shop/stock; transfer never shown as revenue.
+- [x] **Step 2:** Run; confirm FAIL.
+- [x] **Step 3:** Update helpers and pages; keep saving/count semantics; verify 360px source constraints in tests (real device check remains owner's).
+- [x] **Step 4:** Run four suites; PASS.
+- [x] **Step 5: Commit** `fix(ui): make shop and downstream screens product-based and mobile-safe`.
 
 ### Task 10: Bottom sheet, sticky action bar and keyboard stability
 
@@ -189,11 +189,11 @@
 - Consumes: nothing new.
 - Produces: `BottomSheet` with `max-h-[calc(100dvh-2rem)]`, internal `overflow-y-auto`, no focus grab from text inputs, backdrop close on click/tap only (not on layout shift); `StickyActionBar({ variant?: "page" | "sheet" })` where `sheet` is `sticky bottom-0` inside the sheet scroll container with `pb-[env(safe-area-inset-bottom)]`.
 
-- [ ] **Step 1:** Write failing tests: sheet section keeps focus on an input after `onChange`; a number typed into users phone/PIN does not unmount the input; sheet class contains `dvh` and `overflow-y-auto`; sheet action is `sticky`, page action remains `fixed bottom-16`.
-- [ ] **Step 2:** Run; confirm FAIL.
-- [ ] **Step 3:** Implement the component changes and pass `variant="sheet"` in every sheet-contained form; remove auto-focus of the dialog section; add bottom padding equal to the action bar height so the last field is reachable.
-- [ ] **Step 4:** Run two suites + full web suite; PASS.
-- [ ] **Step 5: Commit** `fix(ui): keep sheets responsive and inputs focused`.
+- [x] **Step 1:** Write failing tests: sheet section keeps focus on an input after `onChange`; a number typed into users phone/PIN does not unmount the input; sheet class contains `dvh` and `overflow-y-auto`; sheet action is `sticky`, page action remains `fixed bottom-16`.
+- [x] **Step 2:** Run; confirm FAIL.
+- [x] **Step 3:** Implement the component changes and pass `variant="sheet"` in every sheet-contained form; remove auto-focus of the dialog section; add bottom padding equal to the action bar height so the last field is reachable.
+- [x] **Step 4:** Run two suites + full web suite; PASS.
+- [x] **Step 5: Commit** `fix(ui): keep sheets responsive and inputs focused`.
 
 ### Task 11: Live migration, verification and handoff
 
@@ -201,8 +201,8 @@
 - Modify: `STATUS.md`, `docs/AGENT_COORDINATION.md`, `docs/GAP_CLOSURE_GUIDE.md` (handoff lines only; no new task tick without full gate)
 - No code changes except fixes found by verification.
 
-- [ ] **Step 1:** Run `pnpm lint && pnpm typecheck && pnpm test`; require all green (domain/web/API counts recorded).
-- [ ] **Step 2:** Apply migration `0005_products_first.sql` to Aiven using the repo's migration command and the gitignored `apps/api/.env`; never seed/truncate/delete. Record schema change and nine-name price mapping in `STATUS.md`.
-- [ ] **Step 3:** Smoke with the admin cookie: `/api/v1/products` returns nine named products with `priceRwf`; `/api/v1/batch-templates` reachable; batch preview with two outputs returns expected/profit; `/`, `/products`, `/templates`, `/production/new`, `/shop` return 200; manifest JSON valid.
-- [ ] **Step 4:** Add one handoff line to `STATUS.md` and one to `docs/AGENT_COORDINATION.md`; commit `chore(release): record products-first rollout`. Fast-forward the main checkout at `/home/hirwapie/Desktop/Dev Work/Bakery` to the worktree head, preserving its uncommitted files. No push, branch or worktree cleanup.
-- [ ] **Step 5:** Report final heads, test counts, live verification and the remaining owner-only 360px device check.
+- [x] **Step 1:** Run `pnpm lint && pnpm typecheck && pnpm test`; require all green (domain/web/API counts recorded).
+- [x] **Step 2:** Apply migration `0005_products_first.sql` to Aiven using the repo's migration command and the gitignored `apps/api/.env`; never seed/truncate/delete. Record schema change and nine-name price mapping in `STATUS.md`.
+- [x] **Step 3:** Smoke with the admin cookie: `/api/v1/products` returns nine named products with `priceRwf`; `/api/v1/batch-templates` reachable; batch preview with two outputs returns expected/profit; `/`, `/products`, `/templates`, `/production/new`, `/shop` return 200; manifest JSON valid.
+- [x] **Step 4:** Add one handoff line to `STATUS.md` and one to `docs/AGENT_COORDINATION.md`; commit `chore(release): record products-first rollout`. Fast-forward the main checkout at `/home/hirwapie/Desktop/Dev Work/Bakery` to the worktree head, preserving its uncommitted files. No push, branch or worktree cleanup.
+- [x] **Step 5:** Report final heads, test counts, live verification and the remaining owner-only 360px device check.

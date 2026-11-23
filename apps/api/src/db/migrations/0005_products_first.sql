@@ -71,7 +71,7 @@ UPDATE "products" SET name = 'Paincoupe' WHERE name = 'Pain Coupé';--> statemen
 UPDATE "products" SET name = 'Amandazi small' WHERE name = 'Umundazi';--> statement-breakpoint
 UPDATE "products" SET name = 'Cake small' WHERE name = 'Cake';--> statement-breakpoint
 UPDATE "products" SET price_rwf = CASE name
-  WHEN 'Sandwich' THEN '1500' WHEN 'Paincoupe' THEN '1500' WHEN 'Capati' THEN '200'
-  WHEN 'Isambusa' THEN '700' WHEN 'Amandazi small' THEN '200' WHEN 'Amandazi big' THEN '500'
-  WHEN 'Cake small' THEN '300' WHEN 'Cake big' THEN '500' END
+  WHEN 'Sandwich' THEN 1500 WHEN 'Paincoupe' THEN 1500 WHEN 'Capati' THEN 200
+  WHEN 'Isambusa' THEN 700 WHEN 'Amandazi small' THEN 200 WHEN 'Amandazi big' THEN 500
+  WHEN 'Cake small' THEN 300 WHEN 'Cake big' THEN 500 END
 WHERE name IN ('Sandwich', 'Paincoupe', 'Capati', 'Isambusa', 'Amandazi small', 'Amandazi big', 'Cake small', 'Cake big');

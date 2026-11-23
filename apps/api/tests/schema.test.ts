@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { createDb } from "../src/db/client.js";
 import { describe, expect, it } from "vitest";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 
 const testUrl = process.env.TEST_DATABASE_URL;
 
@@ -76,5 +77,16 @@ describe.skipIf(!testUrl)("Task 2 schema migration", () => {
       await sql.end();
       await client.end();
     }
+  });
+});
+
+describe("products-first migration SQL", () => {
+  it("backfills product prices with numeric literals", () => {
+    const migration = readFileSync(new URL("../src/db/migrations/0005_products_first.sql", import.meta.url), "utf8");
+    const backfill = migration.match(/UPDATE "products" SET price_rwf = CASE name[\s\S]*?WHERE name IN/)?.[0];
+    expect(backfill).toBeDefined();
+    expect(backfill).not.toMatch(/THEN '\d+'/);
+    expect(backfill).toContain("THEN 1500");
+    expect(backfill).toContain("THEN 300");
   });
 });
