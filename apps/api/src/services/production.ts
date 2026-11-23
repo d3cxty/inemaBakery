@@ -120,7 +120,7 @@ async function buildBatchPlan(db: BatchDb, mode: BatchMode, input: BatchPayload,
   let recipeId: number | null = null;
   let overheadCostRwf = "0";
   let baseLines: BatchLineInput[] = [];
-  let baseOutputs: Array<{ tierId: number; units: number }> = [];
+  let baseOutputs: Array<{ tierId: number | null; units: number }> = [];
   let baseRecipeUnits = 0;
 
   if (path === "source") {
@@ -199,7 +199,7 @@ async function buildBatchPlan(db: BatchDb, mode: BatchMode, input: BatchPayload,
     return { ingredientId: line.ingredientId, qtyBase: new Decimal(line.qtyBase), unitCost, lineCost: unitCost === null ? null : new Decimal(line.qtyBase).times(unitCost) };
   });
   const snapshot = resolveSaleSnapshot({
-    outputs,
+    outputs: outputs.flatMap((output) => output.tierId === null ? [] : [{ tierId: output.tierId, units: output.units }]),
     saleTierId,
     tierPriceRwf,
     salePriceRwf: input.salePriceRwf,
@@ -253,7 +253,7 @@ export async function getProductionBatch(db: Db, batchId: number) {
     db.select().from(productionBatchOutputs).where(eq(productionBatchOutputs.batchId, batchId))
   ]);
   const ingredientIds = [...new Set(items.map((item) => item.ingredientId))];
-  const tierIds = [...new Set(outputs.map((output) => output.tierId))];
+  const tierIds = [...new Set(outputs.map((output) => output.tierId).filter((id): id is number => id !== null))];
   const [ingredientRows, tierRows, transferRows] = await Promise.all([
     ingredientIds.length ? db.select().from(ingredients).where(inArray(ingredients.id, ingredientIds)) : Promise.resolve([]),
     tierIds.length ? db.select().from(productTiers).where(inArray(productTiers.id, tierIds)) : Promise.resolve([]),
@@ -268,7 +268,7 @@ export async function getProductionBatch(db: Db, batchId: number) {
       const ingredient = ingredientById.get(item.ingredientId);
       return { ...item, name: ingredient?.name ?? "Unknown ingredient", baseUnit: ingredient?.baseUnit ?? "gram" };
     }),
-    outputs: outputs.map((output) => ({ ...output, label: tierById.get(output.tierId)?.label ?? "Unknown tier" }))
+    outputs: outputs.map((output) => ({ ...output, label: output.tierId === null ? "Unknown tier" : tierById.get(output.tierId)?.label ?? "Unknown tier" }))
   };
 }
 
@@ -294,9 +294,9 @@ export async function logBatch(db: Db, input: BatchPayload & { mode?: BatchMode 
         })));
       }
       if (plan.outputs.length) {
-        await tx.insert(recipeYields).values(plan.outputs.map((output) => ({
+        await tx.insert(recipeYields).values(plan.outputs.flatMap((output) => output.tierId === null ? [] : [{
           recipeId: template.id, tierId: output.tierId, units: output.units, actorUserId: input.actorUserId ?? null
-        })));
+        }]));
       }
     }
 

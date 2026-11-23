@@ -36,6 +36,13 @@
       "when": 1795400000000,
       "tag": "0004_two_path_batches",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795469780401,
+      "tag": "0005_products_first",
+      "breakpoints": true
     }
   ]
 }

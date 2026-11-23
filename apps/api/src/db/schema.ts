@@ -36,6 +36,7 @@ export const ingredients = pgTable("ingredients", {
 
 export const products = pgTable("products", {
   id: serial("id").primaryKey(), name: varchar("name", { length: 100 }).notNull().unique(),
+  priceRwf: numeric("price_rwf", { precision: 12, scale: 2 }),
   active: boolean("active").notNull().default(true),
   actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
 });
@@ -65,6 +66,24 @@ export const recipeItems = pgTable("recipe_items", {
   overrideUnitCostRwf: numeric("override_unit_cost_rwf", { precision: 14, scale: 6 }), note: varchar("note", { length: 200 }),
   actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
 }, (table) => [unique().on(table.recipeId, table.ingredientId, table.note)]);
+export const batchTemplates = pgTable("batch_templates", {
+  id: serial("id").primaryKey(), name: varchar("name", { length: 100 }).notNull().unique(),
+  overheadCostRwf: numeric("overhead_cost_rwf", { precision: 12, scale: 2 }).notNull().default("0"),
+  actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
+});
+export const batchTemplateItems = pgTable("batch_template_items", {
+  id: serial("id").primaryKey(), templateId: integer("template_id").notNull().references(() => batchTemplates.id, { onDelete: "cascade" }),
+  ingredientId: integer("ingredient_id").notNull().references(() => ingredients.id, { onDelete: "restrict" }),
+  qtyBase: numeric("qty_base", { precision: 14, scale: 4 }).notNull(),
+  note: varchar("note", { length: 200 }),
+  actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
+}, (table) => [unique().on(table.templateId, table.ingredientId)]);
+export const batchTemplateOutputs = pgTable("batch_template_outputs", {
+  id: serial("id").primaryKey(), templateId: integer("template_id").notNull().references(() => batchTemplates.id, { onDelete: "cascade" }),
+  productId: integer("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+  units: integer("units").notNull(),
+  actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
+}, (table) => [unique().on(table.templateId, table.productId)]);
 export const productionBatches = pgTable("production_batches", {
   id: serial("id").primaryKey(), batchDate: date("batch_date").notNull(),
   recipeId: integer("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
@@ -78,6 +97,7 @@ export const productionBatches = pgTable("production_batches", {
   salePriceRwf: numeric("sale_price_rwf", { precision: 12, scale: 2 }),
   saleUnits: integer("sale_units"),
   profitRwf: numeric("profit_rwf", { precision: 14, scale: 2 }),
+  expectedSaleRwf: numeric("expected_sale_rwf", { precision: 14, scale: 2 }),
   actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => [index("pb_date_idx").on(table.batchDate)]);
@@ -93,9 +113,12 @@ export const productionBatchItems = pgTable("production_batch_items", {
 }, (table) => [unique().on(table.batchId, table.ingredientId)]);
 export const productionBatchOutputs = pgTable("production_batch_outputs", {
   id: serial("id").primaryKey(), batchId: integer("batch_id").notNull().references(() => productionBatches.id, { onDelete: "cascade" }),
-  tierId: integer("tier_id").notNull().references(() => productTiers.id, { onDelete: "restrict" }), units: integer("units").notNull(),
+  tierId: integer("tier_id").references(() => productTiers.id, { onDelete: "restrict" }),
+  productId: integer("product_id").references(() => products.id, { onDelete: "restrict" }),
+  priceRwfSnapshot: numeric("price_rwf_snapshot", { precision: 12, scale: 2 }),
+  units: integer("units").notNull(),
   actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "restrict" })
-}, (table) => [unique().on(table.batchId, table.tierId)]);
+}, (table) => [unique().on(table.batchId, table.tierId), unique().on(table.batchId, table.productId)]);
 export const productionRequests = pgTable("production_requests", {
   id: serial("id").primaryKey(), productId: integer("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
   tierId: integer("tier_id").notNull().references(() => productTiers.id, { onDelete: "restrict" }),
@@ -111,6 +134,7 @@ export const shopTransfers = pgTable("shop_transfers", {
   id: serial("id").primaryKey(), batchId: integer("batch_id").notNull().references(() => productionBatches.id, { onDelete: "restrict" }),
   productionRequestId: integer("production_request_id").references(() => productionRequests.id, { onDelete: "restrict" }),
   tierId: integer("tier_id").notNull().references(() => productTiers.id, { onDelete: "restrict" }),
+  productId: integer("product_id").references(() => products.id, { onDelete: "restrict" }),
   unitsSent: integer("units_sent").notNull(), status: shopTransferStatus("status").notNull().default("pending"),
   sentByUserId: integer("sent_by_user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
   confirmedByUserId: integer("confirmed_by_user_id").references(() => users.id, { onDelete: "restrict" }),
@@ -139,6 +163,7 @@ export const stockMovements = pgTable("stock_movements", {
 export const sales = pgTable("sales", {
   id: serial("id").primaryKey(), saleDate: date("sale_date").notNull(),
   tierId: integer("tier_id").notNull().references(() => productTiers.id, { onDelete: "restrict" }),
+  productId: integer("product_id").references(() => products.id, { onDelete: "restrict" }),
   unitsSold: integer("units_sold").notNull(), unitPriceRwf: numeric("unit_price_rwf", { precision: 12, scale: 2 }).notNull(),
   totalRevenueRwf: numeric("total_revenue_rwf", { precision: 14, scale: 2 }).notNull(),
   paymentMethod: paymentMethod("payment_method").notNull().default("cash"),

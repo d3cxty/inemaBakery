@@ -39,9 +39,10 @@ export async function tierReport(db: Db, from: string, to: string): Promise<Tier
   const soldById = new Map(soldRows.map((row) => [row.tierId, row]));
   const result = new Map<number, TierTotals>();
   for (const batch of batches) {
-    const batchOutputs = outputs.filter((output) => output.batchId === batch.id).map((output) => {
-      const tier = tierById.get(output.tierId);
-      return { tierId: output.tierId, units: output.units, price: tier?.price ?? "0" };
+    const batchOutputs = outputs.filter((output) => output.batchId === batch.id && output.tierId !== null).map((output) => {
+      const tierId = output.tierId as number;
+      const tier = tierById.get(tierId);
+      return { tierId, units: output.units, price: tier?.price ?? "0" };
     });
     const allocations = calculateTierCost(batch.totalProductionCostRwf, batchOutputs);
     for (const output of batchOutputs) {
