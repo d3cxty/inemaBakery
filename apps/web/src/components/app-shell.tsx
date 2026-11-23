@@ -19,6 +19,7 @@ const stock: NavigationItem = { href: "/stock", label: copy.navigation.stock, ic
 const bake: NavigationItem = { href: "/production", label: copy.navigation.bake, icon: "bake" };
 const shop: NavigationItem = { href: "/shop", label: copy.navigation.shop, icon: "sales" };
 const products: NavigationItem = { href: "/products", label: copy.navigation.products, icon: "product" };
+const templates: NavigationItem = { href: "/templates", label: copy.navigation.templates, icon: "recipes" };
 const requests: NavigationItem = { href: "/requests", label: copy.navigation.requests, icon: "more" };
 const deliveries: NavigationItem = { href: "/transfers", label: copy.navigation.deliveries, icon: "restock" };
 const shopStock: NavigationItem = { href: "/shop/stock", label: copy.navigation.shopStockHeading, icon: "stock" };
@@ -54,12 +55,12 @@ export function getRoleNavigation(role: PublicRole): RoleNavigation {
   return {
     primary: [home, stock, bake, shop],
     sections: [
-      { heading: copy.navigation.bakery, items: [stock, bake, products] },
+      { heading: copy.navigation.bakery, items: [stock, bake, products, templates] },
       { heading: copy.navigation.shop, items: [shop, requests, deliveries, shopStock] },
       { heading: copy.navigation.business, items: [reports, allPrices] },
       { heading: copy.navigation.account, items: [settings, users, audit] }
     ],
-    more: [products, reports, audit, users, settings, signOut]
+    more: [products, templates, reports, audit, users, settings, signOut]
   };
 }
 
@@ -172,6 +173,9 @@ export function PageHeader({ title, back, actions }: { title: string; back?: str
   );
 }
 
-export function StickyActionBar({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <div className="fixed inset-x-0 bottom-16 z-10 border-t border-mist bg-surface p-4 shadow-[0_-2px_8px_rgb(23_33_27/0.08)] md:static md:mt-6 md:shadow-none">{children}</div>;
+export function StickyActionBar({ children, variant = "page" }: Readonly<{ children: React.ReactNode; variant?: "page" | "sheet" }>) {
+  const className = variant === "sheet"
+    ? "sticky bottom-0 z-10 border-t border-mist bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+    : "fixed inset-x-0 bottom-16 z-10 border-t border-mist bg-surface p-4 shadow-[0_-2px_8px_rgb(23_33_27/0.08)] md:static md:mt-6 md:shadow-none";
+  return <div className={className}>{children}</div>;
 }

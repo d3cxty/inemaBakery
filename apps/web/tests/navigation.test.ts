@@ -35,7 +35,7 @@ describe("compact role navigation", () => {
       expect(hrefs).not.toContain("/sales");
     }
     expect(getRoleNavigation("worker").more.map((row) => "href" in row ? row.href : row.action)).toEqual(["/products", "signOut"]);
-    expect(getRoleNavigation("admin").more.map((row) => row.label)).toEqual(["Products", "Reports", "Audit", "Users", "Settings", "Sign out"]);
+    expect(getRoleNavigation("admin").more.map((row) => row.label)).toEqual(["Products", "Templates", "Reports", "Audit", "Users", "Settings", "Sign out"]);
   });
 
   it("keeps bulk prices under admin Business and never under staff headings", () => {

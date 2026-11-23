@@ -48,14 +48,12 @@ describe("Task 6 batch and product UI", () => {
     expect(page).toContain("copy.production.keepBatch");
   });
 
-  it("wires full product and tier CRUD with guarded deletes", () => {
+  it("wires full unified product CRUD with guarded deletes", () => {
     const page = source("src/app/products/page.tsx");
     expect(page).toContain('apiFetch(`/products/${editing.id}`, { method: "PATCH"');
     expect(page).toContain('apiFetch(`/products/${deleting.id}`, { method: "DELETE" })');
-    expect(page).toContain('"/products/tiers"');
-    expect(page).toContain('apiFetch(`/products/tiers/${deletingTier.id}`, { method: "DELETE" })');
     expect(page).toContain("copy.products.deleteConfirm");
-    expect(page).toContain("copy.products.deleteTierConfirm");
+    expect(page).toContain("<ProductForm");
     const create = source("src/app/products/new/page.tsx");
     expect(create).toContain('apiFetch("/products", { method: "POST"');
     expect(create).toContain('role === "admin"');
@@ -109,9 +107,9 @@ describe("Task 6 review fixes", () => {
     expect(page).toContain("salePriceRwf: detail.salePriceRwf ?? undefined");
   });
 
-  it("does not offer to edit or delete synthetic tiers", () => {
+  it("does not offer to edit or delete synthetic products", () => {
     const page = source("src/app/products/page.tsx");
-    expect(page).toContain("isAdmin && tier.productId !== undefined && tier.id > 0");
+    expect(page).toContain("const writable = isAdmin && product.id > 0;");
   });
 
   it("surfaces linked-request load failures", () => {

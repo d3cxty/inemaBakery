@@ -50,7 +50,7 @@ describe("Task 13 role-safe core screens", () => {
     const prices = readFileSync(resolve(webRoot, "src/app/stock/prices/page.tsx"), "utf8");
     const stock = readFileSync(resolve(webRoot, "src/app/stock/[id]/page.tsx"), "utf8");
     const production = readFileSync(resolve(webRoot, "src/app/production/new/page.tsx"), "utf8");
-    const edit = readFileSync(resolve(webRoot, "src/app/recipes/[id]/edit/page.tsx"), "utf8");
+    const products = readFileSync(resolve(webRoot, "src/app/products/page.tsx"), "utf8");
 
     expect(users).toContain('apiFetch("/users", {');
     expect(users).toContain("copy.users.resetPin");
@@ -59,6 +59,7 @@ describe("Task 13 role-safe core screens", () => {
     expect(stock).toContain("role === \"admin\"");
     expect(production).toContain("saveAsTemplate");
     expect(production).toContain("checked={saveAsTemplate}");
-    expect(edit).toContain('method: "PUT"');
+    expect(products).toContain('apiFetch(`/products/${editing.id}`, { method: "PATCH"');
+    expect(products).toContain("<ProductForm");
   });
 });
