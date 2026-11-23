@@ -4,7 +4,7 @@ import type { DeliveryStatus } from "@inema/domain";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageHeader, StickyActionBar, type PublicRole } from "../../components/app-shell";
-import { BottomSheet, EmptyState, ErrorState, InputRow, NameSelect, Skeleton, StatusBadge, useDisclosure } from "../../components/ui";
+import { BottomSheet, EmptyState, ErrorState, InputRow, NameSelect, Skeleton, StatusBadge, Toast, useDisclosure } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { getDeliveryLabel } from "../../lib/delivery";
@@ -33,6 +33,13 @@ function statusTone(status: string): "ok" | "low" | "missing" | "incomplete" | "
   return "ok";
 }
 
+function statusToast(status: string): string {
+  if (status === "in_progress") return copy.requests.started;
+  if (status === "cancelled") return copy.requests.cancelledToast;
+  if (status === "fulfilled") return copy.requests.fulfilled;
+  return copy.requests.created;
+}
+
 export default function RequestsPage() {
   const [rows, setRows] = useState<RequestRow[] | null>(null);
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -40,6 +47,7 @@ export default function RequestsPage() {
   const [batches, setBatches] = useState<BatchRow[]>([]);
   const [role, setRole] = useState<PublicRole>("alimentation");
   const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
   const createSheet = useDisclosure();
   const fulfillSheet = useDisclosure();
   const [productId, setProductId] = useState("");
@@ -73,6 +81,7 @@ export default function RequestsPage() {
       createSheet.onClose();
       fulfillSheet.onClose();
       setFulfillingId(null);
+      setToast(statusToast(String(payload.status ?? "")));
       setRows(null);
       void load();
     } catch (reason) {
@@ -96,6 +105,7 @@ export default function RequestsPage() {
       setTierId("");
       setQuantity("1");
       setNotes("");
+      setToast(copy.requests.created);
       setRows(null);
       void load();
     } catch (reason) {
@@ -202,6 +212,7 @@ export default function RequestsPage() {
           </StickyActionBar>
         </div>
       </BottomSheet>
+      {toast ? <Toast message={toast} onDismiss={() => setToast("")} /> : null}
     </section>
   );
 }

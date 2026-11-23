@@ -127,11 +127,11 @@
 - Consumes: batch API from Task 3, product API from Task 4, `IngredientForm` patterns from Task 5.
 - Produces: two-option batch screen, line editor, frozen profit card (admin only), batch delete/edit, product/tier CRUD screens.
 
-- [ ] **Step 1: Write failing web tests** for batch profit formatting and two-path payload construction.
-- [ ] **Step 2: Run `pnpm --filter @inema/web test`; verify failures.**
-- [ ] **Step 3: Implement batch screen, profit display, guarded actions, product/tier CRUD screens and copy.**
-- [ ] **Step 4: Run `pnpm lint && pnpm typecheck && pnpm test`; all pass.**
-- [ ] **Step 5: Add handoff lines and commit `feat(web): two-path batches, frozen profit, and product CRUD`.**
+- [x] **Step 1: Write failing web tests** for batch profit formatting and two-path payload construction.
+- [x] **Step 2: Run `pnpm --filter @inema/web test`; verify failures.**
+- [x] **Step 3: Implement batch screen, profit display, guarded actions, product/tier CRUD screens and copy.**
+- [x] **Step 4: Run `pnpm lint && pnpm typecheck && pnpm test`; all pass.**
+- [x] **Step 5: Add handoff lines and commit `feat(web): two-path batches, frozen profit, and product CRUD`.**
 
 ### Final gate
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/app-shell";
-import { EmptyState, ErrorState, Skeleton, StatusBadge } from "../../components/ui";
+import { EmptyState, ErrorState, Skeleton, StatusBadge, Toast } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import type { PublicRole } from "../../components/app-shell";
@@ -21,6 +21,7 @@ type Transfer = {
 export default function TransfersPage() {
   const [rows, setRows] = useState<Transfer[] | null>(null);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
   const [role, setRole] = useState<PublicRole>("alimentation");
 
   const load = () => apiFetch<{ user: { role: PublicRole } }>("/auth/me")
@@ -33,6 +34,7 @@ export default function TransfersPage() {
   const confirm = async (id: number) => {
     try {
       await apiFetch(`/shop-transfers/${id}/confirm`, { method: "POST", body: "{}" });
+      setToast(copy.transfers.confirmedToast);
       setRows(null);
       void load();
     } catch (reason) {
@@ -61,6 +63,7 @@ export default function TransfersPage() {
                 </article>
               ))}
       </div>
+      {toast ? <Toast message={toast} onDismiss={() => setToast("")} /> : null}
     </section>
   );
 }
