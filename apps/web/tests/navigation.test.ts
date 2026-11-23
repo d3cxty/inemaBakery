@@ -12,6 +12,21 @@ describe("compact role navigation", () => {
     expect(getRoleNavigation("alimentation").primary.map((item) => item.href)).toEqual(["/", "/shop"]);
   });
 
+  it("puts product and recipe management in the mobile More sheet for bakery roles", () => {
+    for (const role of ["admin", "worker"] as const) {
+      const hrefs = getRoleNavigation(role).more.map((row) => "href" in row ? row.href : row.action);
+      expect(hrefs).toContain("/products");
+      expect(hrefs).toContain("/recipes");
+    }
+  });
+
+  it("does not offer product or recipe management to alimentation", () => {
+    const hrefs = getRoleNavigation("alimentation").more.map((row) => "href" in row ? row.href : row.action);
+
+    expect(hrefs).not.toContain("/products");
+    expect(hrefs).not.toContain("/recipes");
+  });
+
   it("never links to the removed sales page or admin settings for staff", () => {
     const rows = (role: "admin" | "worker" | "alimentation") => {
       const nav = getRoleNavigation(role);
@@ -20,8 +35,8 @@ describe("compact role navigation", () => {
     for (const role of ["admin", "worker", "alimentation"] as const) {
       expect(rows(role).some((row) => "href" in row && row.href === "/sales")).toBe(false);
     }
-    expect(getRoleNavigation("worker").more).toEqual([{ action: "signOut", label: "Sign out", icon: "more" }]);
-    expect(getRoleNavigation("admin").more.map((row) => row.label)).toEqual(["Reports", "Audit", "Users", "Settings"]);
+    expect(getRoleNavigation("worker").more.map((row) => "href" in row ? row.href : row.action)).toEqual(["/recipes", "/products", "signOut"]);
+    expect(getRoleNavigation("admin").more.map((row) => row.label)).toEqual(["Products", "Recipes", "Reports", "Audit", "Users", "Settings", "Sign out"]);
   });
 
   it("keeps bulk prices under admin Business and never under staff headings", () => {

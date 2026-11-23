@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, InputRow, NameSelect, Skeleton } from "../../..
 import { apiFetch } from "../../../../lib/api";
 import { copy } from "../../../../lib/copy";
 import { formatMoney } from "../../../../lib/format";
-import { toNameOptions } from "../../../../lib/options";
+import { toNameOptions, toTierOptions } from "../../../../lib/options";
 
 type Product = { id: number; name: string };
 type Tier = { id: number; productId?: number; productName?: string; label: string };
@@ -79,7 +79,7 @@ export default function EditRecipePage() {
   const selectedProduct = products?.find((entry) => entry.id === Number(productId));
   const productOptions = toNameOptions(products ?? []);
   const ingredientOptions = toNameOptions(ingredients ?? []);
-  const tierOptions = toNameOptions((tiers ?? []).filter((tier) => tier.productId !== undefined ? tier.productId === Number(productId) : tier.productName === selectedProduct?.name));
+  const tierOptions = toTierOptions((tiers ?? []).filter((tier) => tier.productId !== undefined ? tier.productId === Number(productId) : tier.productName === selectedProduct?.name));
 
   const changeProduct = (value: string) => {
     setProductId(value);

@@ -8,7 +8,7 @@ import { BottomSheet, EmptyState, ErrorState, InputRow, NameSelect, Skeleton, St
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { getDeliveryLabel } from "../../lib/delivery";
-import { toNameOptions } from "../../lib/options";
+import { toNameOptions, toTierOptions } from "../../lib/options";
 import { getRequestStatusLabel } from "../../lib/requests";
 
 type RequestRow = {
@@ -24,7 +24,7 @@ type RequestRow = {
   deliveryStatus: DeliveryStatus | null;
 };
 type ProductRow = { id: number; name: string };
-type TierRow = { id: number; productId: number; label: string };
+type TierRow = { id: number; productId: number; productName?: string | null; label: string };
 type BatchRow = { id: number; batchDate: string; deliveryStatus: DeliveryStatus };
 
 function statusTone(status: string): "ok" | "low" | "missing" | "incomplete" | "pending" {
@@ -128,7 +128,7 @@ export default function RequestsPage() {
     await patchStatus(fulfillingId, { status: "fulfilled", batchId: Number(batchId) });
   };
 
-  const tierOptions = toNameOptions(tiers.filter((tier) => tier.productId === Number(productId)));
+  const tierOptions = toTierOptions(tiers.filter((tier) => tier.productId === Number(productId)));
   const batchOptions = toNameOptions(batches.map((batch) => ({
     id: batch.id,
     label: `Batch ${batch.id} · ${batch.batchDate} · ${getDeliveryLabel(batch.deliveryStatus)}`

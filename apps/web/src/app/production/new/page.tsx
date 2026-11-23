@@ -9,12 +9,12 @@ import { apiFetch } from "../../../lib/api";
 import { batchProfitSummary, buildBatchPayload, type BatchFormValues, type BatchPayload } from "../../../lib/batch-form";
 import { copy } from "../../../lib/copy";
 import { formatMoney } from "../../../lib/format";
-import { toNameOptions } from "../../../lib/options";
+import { toNameOptions, toTierOptions } from "../../../lib/options";
 
 type BaseUnit = "gram" | "piece" | "fraction" | "flat";
 type Ingredient = { id: number; name: string; baseUnit: BaseUnit };
 type Product = { id: number; name: string };
-type Tier = { id: number; productId: number; label: string; priceRwf: string };
+type Tier = { id: number; productId: number; productName?: string | null; label: string; priceRwf: string };
 type SourceBatch = { id: number; batchDate: string; deliveryStatus: string };
 type SourceDetail = {
   saleTierId?: number | null;
@@ -232,7 +232,7 @@ export default function NewProductionPage() {
               </div>
               {values.outputs.length === 0 ? <EmptyState icon="product" message={copy.production.noOutputs} action={<button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => update({ outputs: [{ tierId: "", units: "" }] })}>{copy.actions.add}</button>} /> : values.outputs.map((output, index) => (
                 <div key={index} className="grid gap-2 rounded-xl border border-mist bg-surface p-3 md:grid-cols-3">
-                  <NameSelect ariaLabel={`${copy.form.tier} ${index + 1}`} placeholder={copy.form.chooseTier} value={output.tierId} onChange={(id) => update({ outputs: values.outputs.map((row, position) => position === index ? { ...row, tierId: id } : row) })} options={toNameOptions(availableTiers)} />
+                  <NameSelect ariaLabel={`${copy.form.tier} ${index + 1}`} placeholder={copy.form.chooseTier} value={output.tierId} onChange={(id) => update({ outputs: values.outputs.map((row, position) => position === index ? { ...row, tierId: id } : row) })} options={toTierOptions(availableTiers)} />
                   <input aria-label={`${copy.production.units} ${index + 1}`} className="min-h-12 w-full rounded-xl border border-mist bg-surface px-3 font-tabular" inputMode="numeric" autoComplete="off" value={output.units} onFocus={(event) => event.currentTarget.select()} onChange={(event) => update({ outputs: values.outputs.map((row, position) => position === index ? { ...row, units: event.target.value } : row) })} />
                   <button type="button" className="flex min-h-12 items-center justify-center rounded-xl border border-berry text-berry md:justify-self-end md:px-4" aria-label={`${copy.actions.remove} ${copy.production.outputs} ${index + 1}`} onClick={() => update({ outputs: values.outputs.filter((_, position) => position !== index) })}><Icon name="remove" size={16} />{copy.actions.remove}</button>
                 </div>
@@ -241,7 +241,7 @@ export default function NewProductionPage() {
 
             <div className="grid gap-4 rounded-xl border border-mist bg-surface p-4 md:grid-cols-2">
               <InputRow label={copy.production.saleTier}>
-                <NameSelect ariaLabel={copy.production.saleTier} placeholder={copy.form.chooseTier} value={values.saleTierId ?? ""} onChange={chooseSaleTier} options={toNameOptions(availableTiers)} />
+                <NameSelect ariaLabel={copy.production.saleTier} placeholder={copy.form.chooseTier} value={values.saleTierId ?? ""} onChange={chooseSaleTier} options={toTierOptions(availableTiers)} />
               </InputRow>
               <InputRow label={copy.production.salePrice} helper={values.salePriceRwf ? undefined : copy.priceMissing}>
                 <input className="min-h-12 w-full rounded-xl border border-mist bg-surface px-3 font-tabular" inputMode="decimal" autoComplete="off" value={values.salePriceRwf ?? ""} onFocus={(event) => event.currentTarget.select()} onChange={(event) => update({ salePriceRwf: event.target.value })} />

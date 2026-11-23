@@ -25,14 +25,22 @@ export async function listProducts(db: Db) {
 }
 
 export async function listTiers(db: Db) {
-  const rows = await db.select().from(productTiers);
+  const [rows, productRows] = await Promise.all([
+    db.select().from(productTiers),
+    db.select().from(products)
+  ]);
+  const productNames = new Map(productRows.map((row) => [row.id, row.name]));
   if (rows.length === 0) return canonicalProducts.flatMap((productName) => {
     const product = canonicalTiers[productName];
     return product.map((tier, index) => ({ id: index + 1, productName, label: tier.label, priceRwf: tier.priceRwf, effectiveDate: null, active: true }));
   });
   return rows
     .filter((row) => row.label !== "Notebook_Ref" && row.label !== "Big" && row.label !== "Small_Amapuhi" && row.label !== "Small")
-    .map((row) => ({ ...row, label: row.label === "Big" ? "Large" : row.label === "Small" ? "Standard" : row.label }));
+    .map((row) => ({
+      ...row,
+      productName: productNames.get(row.productId) ?? null,
+      label: row.label === "Big" ? "Large" : row.label === "Small" ? "Standard" : row.label
+    }));
 }
 
 export async function createTier(db: Db, input: { productId: number; label: "Standard" | "Large"; priceRwf: string; effectiveDate?: string }) {

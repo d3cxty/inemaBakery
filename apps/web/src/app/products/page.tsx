@@ -10,7 +10,7 @@ import { BottomSheet, EmptyState, ErrorState, InputRow, NameSelect, Skeleton, St
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { formatMoney } from "../../lib/format";
-import { toNameOptions } from "../../lib/options";
+import { tierLabel, toNameOptions } from "../../lib/options";
 
 type Product = { id: number; name: string; active?: boolean | null };
 type Tier = { id: number; productId?: number; productName?: string | null; label: string; priceRwf: string; effectiveDate?: string | null; active?: boolean | null };
@@ -195,8 +195,8 @@ export default function ProductsPage() {
                         <span className="font-tabular">{formatMoney(tier.priceRwf)}</span>
                         {isAdmin && tier.productId !== undefined && tier.id > 0 ? (
                           <>
-                            <button type="button" className="min-h-12 rounded-xl border border-mist px-3" aria-label={`${copy.products.editTier} ${tier.label}`} onClick={() => openTier(undefined, tier)}><Icon name="edit" size={16} /></button>
-                            <button type="button" className="min-h-12 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.products.deleteTier} ${tier.label}`} onClick={() => { setDeletingTier(tier); setError(""); tierDeleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
+                            <button type="button" className="min-h-12 rounded-xl border border-mist px-3" aria-label={`${copy.products.editTier} ${tierLabel(tier)}`} onClick={() => openTier(undefined, tier)}><Icon name="edit" size={16} /></button>
+                            <button type="button" className="min-h-12 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.products.deleteTier} ${tierLabel(tier)}`} onClick={() => { setDeletingTier(tier); setError(""); tierDeleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
                           </>
                         ) : null}
                       </span>

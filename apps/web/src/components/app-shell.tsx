@@ -49,7 +49,7 @@ export function getRoleNavigation(role: PublicRole): RoleNavigation {
         { heading: copy.navigation.bakery, items: [stock, bake, recipes, products] },
         { heading: copy.navigation.shop, items: [requests, deliveries] }
       ],
-      more: [signOut]
+      more: [recipes, products, signOut]
     };
   }
   return {
@@ -60,7 +60,7 @@ export function getRoleNavigation(role: PublicRole): RoleNavigation {
       { heading: copy.navigation.business, items: [reports, allPrices] },
       { heading: copy.navigation.account, items: [settings, users, audit] }
     ],
-    more: [reports, audit, users, settings]
+    more: [products, recipes, reports, audit, users, settings, signOut]
   };
 }
 

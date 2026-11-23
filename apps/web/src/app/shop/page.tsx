@@ -7,9 +7,10 @@ import { DateNav, EmptyState, ErrorState, QtyStepper, SegmentedControl, Skeleton
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { formatMoney } from "../../lib/format";
+import { tierLabel } from "../../lib/options";
 import { buildEndOfDayPayload, calculateSalesTotal, canRecordSales, getShopSections, isValidCount } from "../../lib/shop-workspace";
 
-type Tier = { id: number; label: string; priceRwf: string | null };
+type Tier = { id: number; label: string; productName?: string | null; priceRwf: string | null };
 type SavedSale = { tierId: number; unitsSold: number; paymentMethod: string };
 type Reconciliation = { expected: string; counted: string; variance: string };
 type EndCount = { unsoldUnits: number; leftoverUnits: number; wastageUnits: number };
@@ -150,7 +151,7 @@ export default function ShopPage() {
                   {tiers.map((tier) => (
                     <article key={tier.id} className="flex min-h-20 items-center gap-3 rounded-xl border border-mist p-3">
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{tier.label}</span>
+                        <span className="block font-medium">{tierLabel(tier)}</span>
                         <span className="text-sm text-ink-muted">{tier.priceRwf === null ? copy.priceMissing : formatMoney(tier.priceRwf)}</span>
                       </span>
                       <QtyStepper value={counts[tier.id] ?? 0} onChange={(value) => setCount(tier.id, value)} />
@@ -186,7 +187,7 @@ export default function ShopPage() {
                     const countsForTier = endCounts[tier.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 };
                     return (
                       <div key={tier.id} className="rounded-xl border border-mist p-3">
-                        <p className="font-medium">{tier.label}</p>
+                        <p className="font-medium">{tierLabel(tier)}</p>
                         <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
                           {(["unsoldUnits", "leftoverUnits", "wastageUnits"] as const).map((field) => (
                             <label key={field} className="grid gap-1">

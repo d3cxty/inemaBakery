@@ -134,6 +134,7 @@ export const copy = {
     editTier: "Edit tier",
     deleteTier: "Delete tier",
     tierLabel: "Tier label",
+    tierSeparator: " — ",
     price: "Price (RWF)",
     effectiveDate: "Effective date",
     standard: "Standard",

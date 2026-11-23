@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 
 export type Role = "admin" | "worker" | "alimentation";
 
+const PUBLIC_PATHS = ["/login", "/manifest.webmanifest", "/sw.js"];
+
 function isRole(value: unknown): value is Role {
   return value === "admin" || value === "worker" || value === "alimentation";
 }
@@ -29,7 +31,7 @@ async function readRole(request: NextRequest): Promise<Role | undefined> {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname === "/login" || pathname.startsWith("/api") || pathname.startsWith("/dev")) return NextResponse.next();
+  if (PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/api") || pathname.startsWith("/dev")) return NextResponse.next();
 
   const role = await readRole(request);
   if (!role) return NextResponse.redirect(new URL("/login", request.url));
