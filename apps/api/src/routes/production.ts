@@ -15,6 +15,7 @@ import {
 
 const empty = z.object({});
 const decimalString = z.string().regex(/^\d+(\.\d+)?$/);
+const moneyString = z.string().regex(/^\d+(\.\d{1,2})?$/);
 const lineSchema = z.object({
   ingredientId: z.number().int().positive(),
   qtyBase: decimalString,
@@ -38,7 +39,7 @@ const batchFields = z.object({
   targetUnits: z.number().int().positive().optional(),
   overheadCostRwf: decimalString.optional(),
   saleTierId: z.number().int().positive().optional(),
-  salePriceRwf: decimalString.nullable().optional(),
+  salePriceRwf: moneyString.nullable().optional(),
   saleUnits: z.number().int().nonnegative().optional(),
   saveAsTemplate: z.boolean().optional(),
   lines: z.array(lineSchema).optional(),
@@ -85,7 +86,7 @@ export function productionRouter(db: ReturnType<typeof createDb>["db"]) {
     try { response.json(stripCostFields(await getProductionBatch(db, Number(request.params.id)), request.user?.role ?? "worker")); } catch (error) { next(error); }
   });
   router.patch("/:id", validate(dateSchema), async (request, response, next) => {
-    try { response.json(await updateBatchDate(db, Number(request.params.id), request.body.batchDate, request.user?.id ?? null)); } catch (error) { next(error); }
+    try { response.json(stripCostFields(await updateBatchDate(db, Number(request.params.id), request.body.batchDate, request.user?.id ?? null), request.user?.role ?? "worker")); } catch (error) { next(error); }
   });
   router.delete("/:id", requireRole("admin"), validate(detailSchema), async (request, response, next) => {
     try { response.json(await deleteBatch(db, Number(request.params.id))); } catch (error) { next(error); }

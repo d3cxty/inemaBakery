@@ -10,8 +10,9 @@ describe("batchProfit", () => {
     expect(batchProfit({ salePriceRwf: "0.10", units: 3, totalCostRwf: "0.15" })?.toString()).toBe("0.15");
   });
 
-  it("returns a negative profit when zero revenue is recorded against a cost", () => {
-    expect(batchProfit({ salePriceRwf: "0", units: 40, totalCostRwf: "100" })?.toString()).toBe("-100");
+  it("returns null when the selling price is zero (no realized revenue)", () => {
+    expect(batchProfit({ salePriceRwf: "0", units: 40, totalCostRwf: "100" })).toBeNull();
+    expect(batchProfit({ salePriceRwf: "0.00", units: 40, totalCostRwf: "100" })).toBeNull();
   });
 
   it("returns null when the selling price is missing", () => {

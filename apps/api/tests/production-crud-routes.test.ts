@@ -8,7 +8,7 @@ vi.mock("../src/services/production.js", async (importOriginal) => ({
   getProductionBatch: vi.fn(async () => ({ id: 7, profitRwf: "475", totalProductionCostRwf: "1000" })),
   logBatch: vi.fn(async () => ({ batchId: 8, warnings: [] })),
   previewBatch: vi.fn(async () => ({ warnings: [], totalCost: "1000" })),
-  updateBatchDate: vi.fn(async () => ({ id: 7 })),
+  updateBatchDate: vi.fn(async () => ({ id: 7, batchDate: "2026-11-23", profitRwf: "475", totalProductionCostRwf: "1000" })),
   deleteBatch: vi.fn(async () => ({ id: 7 }))
 }));
 
@@ -48,6 +48,13 @@ describe("two-path batch routes", () => {
     expect((await (await agentFor("alimentation")).post("/api/v1/production").send({ sourceBatchId: 7 })).status).toBe(403);
   });
 
+  it("rejects negative or over-precise sale prices", async () => {
+    const agent = await agentFor("admin");
+    expect((await agent.post("/api/v1/production").send({ sourceBatchId: 7, salePriceRwf: "-5" })).status).toBe(400);
+    expect((await agent.post("/api/v1/production").send({ sourceBatchId: 7, salePriceRwf: "10.999" })).status).toBe(400);
+    expect((await agent.post("/api/v1/production").send({ sourceBatchId: 7, salePriceRwf: "10.99" })).status).toBe(201);
+  });
+
   it("lets admin and worker edit only the batch date", async () => {
     expect((await (await agentFor("admin")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" })).status).toBe(200);
     expect((await (await agentFor("worker")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" })).status).toBe(200);
@@ -70,5 +77,13 @@ describe("two-path batch routes", () => {
     expect(admin.body.profitRwf).toBe("475");
     expect(worker.body).not.toHaveProperty("profitRwf");
     expect(vi.mocked(getProductionBatch).mock.calls).toHaveLength(2);
+  });
+
+  it("hides batch profit from workers when editing the batch date", async () => {
+    const admin = await (await agentFor("admin")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" });
+    const worker = await (await agentFor("worker")).patch("/api/v1/production/7").send({ batchDate: "2026-11-23" });
+    expect(admin.body.profitRwf).toBe("475");
+    expect(worker.body).not.toHaveProperty("profitRwf");
+    expect(worker.body.batchDate).toBe("2026-11-23");
   });
 });

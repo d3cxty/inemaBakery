@@ -135,5 +135,5 @@
 
 ### Final gate
 
-- [ ] Run a fresh whole-branch reviewer with the spec, plan and Review Focus; fix any Critical/Important findings RED→GREEN; record minors in the ledger.
-- [ ] Run `pnpm lint && pnpm typecheck && pnpm test` one last time and report exact results.
+- [x] Run a fresh whole-branch reviewer with the spec, plan and Review Focus; fix any Critical/Important findings RED→GREEN; record minors in the ledger.
+- [x] Run `pnpm lint && pnpm typecheck && pnpm test` one last time and report exact results.
