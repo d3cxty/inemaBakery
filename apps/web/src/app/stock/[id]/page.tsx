@@ -6,11 +6,13 @@ import { useParams } from "next/navigation";
 import Decimal from "decimal.js";
 import { PageHeader, StickyActionBar, type PublicRole } from "../../../components/app-shell";
 import { Icon, type IconName } from "../../../components/icons";
+import { IngredientForm } from "../../../components/ingredient-form";
 import { BottomSheet, EmptyState, ErrorState, InputRow, Skeleton, StatusBadge, Toast, useDisclosure } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
 import { copy } from "../../../lib/copy";
 import { formatKigaliDate, formatMoney, formatQuantity, formatUnitCost } from "../../../lib/format";
-import { getMovementLabel, getRestockPrice, getStockActions, needsPurchaseUnitSize, previewPurchaseUnit, type PacketBase, type StockAction } from "../../../lib/stock-actions";
+import { ingredientFormPreview, toIngredientFormValues, type IngredientFormValues } from "../../../lib/ingredient-form";
+import { getMovementLabel, getRestockPrice, getStockActions, type StockAction } from "../../../lib/stock-actions";
 
 type Ingredient = {
   id: number; name: string; currentStock: string; baseUnit: BaseUnit;
@@ -24,22 +26,17 @@ type Movement = {
 };
 
 const actionTitles: Record<StockAction, string> = {
-  rename: copy.form.rename,
+  edit: copy.form.editIngredient,
   restock: copy.actions.restock,
   adjust: copy.actions.adjust,
-  wastage: copy.actions.wastage,
-  price: copy.form.price,
-  unit: copy.form.purchaseUnit
+  wastage: copy.actions.wastage
 };
 const actionIcons: Record<StockAction, IconName> = {
-  rename: "edit",
+  edit: "edit",
   restock: "restock",
   adjust: "adjust",
-  wastage: "delete",
-  price: "prices",
-  unit: "kg"
+  wastage: "delete"
 };
-const purchaseUnitTypes: PurchaseUnitType[] = ["kg", "g", "sack", "packet", "litre", "ml", "piece", "tray"];
 
 export default function StockDetailPage() {
   const params = useParams<{ id: string }>();
@@ -52,13 +49,9 @@ export default function StockDetailPage() {
   const [toast, setToast] = useState("");
   const sheet = useDisclosure();
   const [action, setAction] = useState<StockAction | null>(null);
-  const [name, setName] = useState("");
   const [qty, setQty] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
   const [reason, setReason] = useState("");
-  const [unitType, setUnitType] = useState<PurchaseUnitType>("kg");
-  const [unitSize, setUnitSize] = useState("");
-  const [packetBase, setPacketBase] = useState<PacketBase>("g");
 
   const load = useCallback(async () => {
     const [auth, ingredient, history] = await Promise.all([
@@ -76,60 +69,38 @@ export default function StockDetailPage() {
 
   const openSheet = (next: StockAction) => {
     setAction(next);
-    setName(row?.name ?? "");
     setQty("");
     setUnitPrice(row?.purchasePriceRwf ?? "");
     setReason(copy.form.stockTakeReason);
-    setUnitType(row?.purchaseUnitType ?? "kg");
-    setUnitSize("");
-    setPacketBase("g");
     setToast("");
     sheet.onOpen();
   };
 
+  const saveIngredient = async (values: IngredientFormValues) => {
+    const updated = await apiFetch<Ingredient>(`/ingredients/${id}`, { method: "PATCH", body: JSON.stringify(values) });
+    setRow(updated);
+    setToast(copy.form.ingredientSaved);
+    sheet.onClose();
+  };
+
   const submit = async () => {
-    if (action === null || row === null) return;
+    if (action === null || row === null || action === "edit") return;
     setSaving(true);
     try {
-      if (action === "rename") {
-        const trimmed = name.trim();
-        if (trimmed.length === 0 || trimmed.length > 100) throw new Error(copy.form.nameTooLong);
-        const updated = await apiFetch<Ingredient>(`/ingredients/${id}`, { method: "PATCH", body: JSON.stringify({ name: trimmed }) });
-        setRow(updated);
-        setToast(copy.form.ingredientSaved);
-      } else if (action === "price") {
-        if (!/^\d+(\.\d+)?$/.test(unitPrice)) throw new Error(copy.form.priceInvalid);
-        const updated = await apiFetch<Ingredient>(`/ingredients/${id}/price`, { method: "PATCH", body: JSON.stringify({ purchasePriceRwf: unitPrice }) });
-        setRow(updated);
-        setToast(copy.form.priceSaved);
-      } else if (action === "unit") {
-        if (!previewPurchaseUnit(unitType, unitSize, packetBase)) throw new Error(copy.form.unitInvalid);
-        const updated = await apiFetch<Ingredient>(`/ingredients/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({
-            purchaseUnitType: unitType,
-            ...(needsPurchaseUnitSize(unitType) ? { size: unitSize } : {}),
-            ...(unitType === "packet" ? { packetBase } : {})
-          })
-        });
-        setRow(updated);
-        setToast(copy.form.unitSaved);
-      } else {
-        if (!new Decimal(qty).gt(0)) throw new Error(copy.form.quantityInvalid);
-        const path = action === "restock" ? "/stock/restock" : action === "adjust" ? "/stock/adjust" : "/stock/wastage";
-        const price = getRestockPrice(unitPrice, row.purchasePriceRwf);
-        if (action === "restock" && (!price || !/^\d+(\.\d+)?$/.test(price))) throw new Error(copy.form.priceRequired);
-        await apiFetch(path, {
-          method: "POST",
-          body: JSON.stringify(action === "restock"
-            ? { ingredientId: id, qty, purchaseUnit: row.purchaseUnitType, unitPriceRwf: price, valuationMode: "weighted_average" }
-            : action === "adjust"
-              ? { ingredientId: id, newQtyBase: qty, reason: reason || copy.form.stockTakeReason }
-              : { ingredientId: id, qtyBase: qty, reason: reason || copy.form.stockTakeReason })
-        });
-        await load();
-        setToast(copy.form.stockSaved);
-      }
+      if (!new Decimal(qty).gt(0)) throw new Error(copy.form.quantityInvalid);
+      const path = action === "restock" ? "/stock/restock" : action === "adjust" ? "/stock/adjust" : "/stock/wastage";
+      const price = getRestockPrice(unitPrice, row.purchasePriceRwf);
+      if (action === "restock" && (!price || !/^\d+(\.\d+)?$/.test(price))) throw new Error(copy.form.priceRequired);
+      await apiFetch(path, {
+        method: "POST",
+        body: JSON.stringify(action === "restock"
+          ? { ingredientId: id, qty, purchaseUnit: row.purchaseUnitType, unitPriceRwf: price, valuationMode: "weighted_average" }
+          : action === "adjust"
+            ? { ingredientId: id, newQtyBase: qty, reason: reason || copy.form.stockTakeReason }
+            : { ingredientId: id, qtyBase: qty, reason: reason || copy.form.stockTakeReason })
+      });
+      await load();
+      setToast(copy.form.stockSaved);
       sheet.onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.form.stockChangeFailed);
@@ -139,7 +110,7 @@ export default function StockDetailPage() {
   };
 
   const isAdmin = role === "admin";
-  const unitPreview = action === "unit" ? previewPurchaseUnit(unitType, unitSize, packetBase) : null;
+  const rowPreview = row === null ? null : ingredientFormPreview(toIngredientFormValues(row));
   return (
     <section>
       <PageHeader title={row?.name ?? copy.form.ingredientFallback} back="/stock" />
@@ -148,15 +119,15 @@ export default function StockDetailPage() {
         {row === null ? <Skeleton className="h-32" /> : (
           <div className="rounded-xl border border-mist bg-surface p-4">
             <div className="flex items-center justify-between gap-3">
-              <StatusBadge status={new Decimal(row.currentStock).isNegative() ? "low" : "ok"} label={new Decimal(row.currentStock).isNegative() ? copy.form.negativeStock : copy.form.stockLabel} />
+              <StatusBadge status={new Decimal(row.currentStock).isNegative() ? "low" : "ok"} label={new Decimal(row.currentStock).isNegative() ? copy.form.statusLabels.negative : copy.form.statusLabels.ok} />
               <span className="font-heading text-2xl">{formatQuantity(row.currentStock, row.baseUnit)}</span>
             </div>
             {isAdmin ? <p className="mt-3 text-sm text-ink-muted">{copy.form.unitCostLabel} {formatUnitCost(row.unitCostRwf ?? null)}</p> : null}
-            <p className="mt-1 text-sm text-ink-muted">1 {row.purchaseUnitType} = {formatQuantity(row.baseQtyPerPurchaseUnit, row.baseUnit)}</p>
+            <p className="mt-1 text-sm text-ink-muted font-tabular">{rowPreview?.conversion ?? ""}</p>
           </div>
         )}
         {isAdmin && row !== null ? (
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {getStockActions(role ?? "alimentation").map((item) => (
               <button key={item} type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-mist px-2 text-xs text-ink" onClick={() => openSheet(item)}>
                 <Icon name={actionIcons[item]} size={20} />
@@ -187,52 +158,31 @@ export default function StockDetailPage() {
         </section>
       </div>
       <BottomSheet open={sheet.open} title={action === null ? "" : actionTitles[action]} onClose={sheet.onClose}>
-        <div className="grid gap-3">
-          {action === "rename" ? <InputRow label={copy.form.nameLabel}><input className="min-h-12 rounded-xl border border-mist px-3" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></InputRow> : null}
-          {action === "price" ? <InputRow label={copy.form.purchasePriceLabel} helper={row?.purchasePriceRwf === null || row?.purchasePriceRwf === undefined ? copy.priceMissing : undefined}><input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} /></InputRow> : null}
-          {action === "unit" ? <>
-            <InputRow label={copy.form.purchaseUnit}>
-              <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" aria-label={copy.form.purchaseUnit} value={unitType} onChange={(event) => setUnitType(event.target.value as PurchaseUnitType)}>
-                {purchaseUnitTypes.map((type) => <option key={type} value={type}>{copy.form.purchaseUnits[type]}</option>)}
-              </select>
-            </InputRow>
-            {needsPurchaseUnitSize(unitType) ? (
-              <InputRow label={copy.form.quantityLabel} helper={unitPreview ? `1 ${copy.form.purchaseUnits[unitType]} = ${formatQuantity(unitPreview.baseQtyPerPurchaseUnit, unitPreview.baseUnit)}` : copy.form.enterValidConversion}>
-                <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitSize} onChange={(event) => setUnitSize(event.target.value)} />
+        {action === "edit" && row !== null ? (
+          <IngredientForm key={row.id} mode="edit" initial={toIngredientFormValues(row)} onSubmit={saveIngredient} submitLabel={copy.actions.save} />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {action === "restock" ? <>
+              <InputRow label={copy.form.quantityLabel} helper={rowPreview?.conversion}>
+                <input className="min-h-12 rounded-xl border border-mist px-3 font-tabular" inputMode="decimal" value={qty} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setQty(event.target.value)} />
               </InputRow>
-            ) : null}
-            {unitType === "packet" ? (
-              <InputRow label={copy.form.packetContents}>
-                <select className="min-h-12 rounded-xl border border-mist bg-surface px-3" aria-label={copy.form.packetContents} value={packetBase} onChange={(event) => setPacketBase(event.target.value as PacketBase)}>
-                  <option value="g">{copy.form.packetBases.g}</option>
-                  <option value="ml">{copy.form.packetBases.ml}</option>
-                  <option value="pc">{copy.form.packetBases.pc}</option>
-                </select>
+              <InputRow label={copy.form.purchasePriceLabel} helper={row?.purchasePriceRwf === null || row?.purchasePriceRwf === undefined ? copy.priceMissing : undefined}>
+                <input className="min-h-12 rounded-xl border border-mist px-3 font-tabular" inputMode="decimal" value={unitPrice} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setUnitPrice(event.target.value)} />
               </InputRow>
-            ) : null}
-            <p className="rounded-xl bg-flour p-3 text-sm">
-              {unitPreview ? `1 ${copy.form.purchaseUnits[unitType]} = ${formatQuantity(unitPreview.baseQtyPerPurchaseUnit, unitPreview.baseUnit)}` : copy.form.enterValidConversion}
-            </p>
-            <p className="text-sm text-ink-muted">{copy.form.pastCostsUnchanged}</p>
-          </> : null}
-          {action === "restock" ? <>
-            <InputRow label={copy.form.quantityLabel} helper={`1 ${row?.purchaseUnitType ?? ""} = ${formatQuantity(row?.baseQtyPerPurchaseUnit ?? "0", row?.baseUnit ?? "gram")}`}>
-              <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} />
-            </InputRow>
-            <InputRow label={copy.form.purchasePriceLabel} helper={row?.purchasePriceRwf === null || row?.purchasePriceRwf === undefined ? copy.priceMissing : undefined}>
-              <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} />
-            </InputRow>
-          </> : null}
-          {action === "adjust" || action === "wastage" ? <>
-            <InputRow label={copy.form.quantityLabel} helper={`${copy.form.unitCostLabel}: ${formatUnitCost(row?.unitCostRwf ?? null)}`}>
-              <input className="min-h-12 rounded-xl border border-mist px-3" inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} />
-            </InputRow>
-            <InputRow label={copy.form.reasonLabel}><input className="min-h-12 rounded-xl border border-mist px-3" value={reason} onChange={(event) => setReason(event.target.value)} /></InputRow>
-          </> : null}
-        </div>
-        <StickyActionBar>
-          <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving} onClick={() => void submit()}>{copy.actions.save}</button>
-        </StickyActionBar>
+            </> : null}
+            {action === "adjust" || action === "wastage" ? <>
+              <InputRow label={copy.form.quantityLabel} helper={`${copy.form.unitCostLabel}: ${formatUnitCost(row?.unitCostRwf ?? null)}`}>
+                <input className="min-h-12 rounded-xl border border-mist px-3 font-tabular" inputMode="decimal" value={qty} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setQty(event.target.value)} />
+              </InputRow>
+              <InputRow label={copy.form.reasonLabel}><input className="min-h-12 rounded-xl border border-mist px-3" value={reason} onChange={(event) => setReason(event.target.value)} /></InputRow>
+            </> : null}
+          </div>
+        )}
+        {action !== "edit" ? (
+          <StickyActionBar>
+            <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving} onClick={() => void submit()}>{copy.actions.save}</button>
+          </StickyActionBar>
+        ) : null}
       </BottomSheet>
       {toast ? <Toast message={toast} onDismiss={() => setToast("")} /> : null}
     </section>

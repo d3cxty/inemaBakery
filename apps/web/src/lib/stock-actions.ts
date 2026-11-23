@@ -2,11 +2,11 @@ import { resolvePurchaseUnit, type PurchaseUnitType } from "@inema/domain";
 import type { PublicRole } from "../components/app-shell";
 import { copy } from "./copy";
 
-export type StockAction = "rename" | "restock" | "adjust" | "wastage" | "price" | "unit";
+export type StockAction = "edit" | "restock" | "adjust" | "wastage";
 export type PacketBase = "g" | "ml" | "pc" | "fraction" | "flat";
 
 export function getStockActions(role: PublicRole): StockAction[] {
-  return role === "admin" ? ["rename", "restock", "adjust", "wastage", "price", "unit"] : [];
+  return role === "admin" ? ["edit", "restock", "adjust", "wastage"] : [];
 }
 
 export function getRestockPrice(enteredPrice: string, storedPrice: string | null | undefined): string {

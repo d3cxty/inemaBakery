@@ -109,11 +109,11 @@
 - Consumes: `ingredientWriteSchema` from `@inema/domain`; `apiFetch`; `copy`.
 - Produces: shared `IngredientForm` with `mode: "create" | "edit"`, `initial?`, `onSubmit(values)`, `submitLabel`; pure `ingredientFormPreview(values)` helper returning conversion text and derived cost string.
 
-- [ ] **Step 1: Write failing pure-helper tests** for carton, packet share, and price-per-base-unit conversion.
-- [ ] **Step 2: Run `pnpm --filter @inema/web test`; verify failures.**
-- [ ] **Step 3: Implement the shared form and replace add/edit screens; move all strings to `copy.ts`; make stock adjustment fields stack at 360px with 48px controls and sticky save.**
-- [ ] **Step 4: Run web tests, lint, typecheck; all pass.**
-- [ ] **Step 5: Commit `feat(web): one responsive ingredient editor with live conversions`.**
+- [x] **Step 1: Write failing pure-helper tests** for carton, packet share, and price-per-base-unit conversion.
+- [x] **Step 2: Run `pnpm --filter @inema/web test`; verify failures.**
+- [x] **Step 3: Implement the shared form and replace add/edit screens; move all strings to `copy.ts`; make stock adjustment fields stack at 360px with 48px controls and sticky save.**
+- [x] **Step 4: Run web tests, lint, typecheck; all pass.**
+- [x] **Step 5: Commit `feat(web): one responsive ingredient editor with live conversions`.**
 
 ### Task 6: Batch UI, profit, products UI and handoff
 

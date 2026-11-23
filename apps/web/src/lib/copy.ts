@@ -206,7 +206,9 @@ export const copy = {
     cash: "Cash",
     momo: "MoMo",
     credit: "Credit",
-    countInvalid: "Enter a valid amount, or leave the field empty for zero."
+    countInvalid: "Enter a valid amount, or leave the field empty for zero.",
+    noIngredients: "No ingredients yet. Add your first ingredient.",
+    stockLoadFailed: "Stock could not load. Check the connection and retry."
   },
   form: {
     chooseRecipe: "Choose a recipe",
@@ -291,6 +293,32 @@ export const copy = {
     pastCostsUnchanged: "Past stock costs stay unchanged.",
     enterValidConversion: "Enter a valid size to see the conversion.",
     unitInvalid: "Enter a valid purchase unit and size.",
-    unitSaved: "Purchase unit saved"
+    unitSaved: "Purchase unit saved",
+    editIngredient: "Edit ingredient",
+    lowStockThreshold: "Low stock threshold",
+    startingStock: "Starting stock",
+    packetShare: "Packet share",
+    packetShareHint: "Use a share for part of a packet, or a size for a whole packet.",
+    priceKeepHint: "Leave blank to keep the current price.",
+    conversionLine: "1 {purchase} = {base} {unit}",
+    costPerBaseUnit: "{cost} per {unit}",
+    ingredientInvalid: "Check the ingredient name, purchase unit and numbers, then try again.",
+    baseUnits: {
+      gram: "gram",
+      piece: "piece",
+      fraction: "fraction",
+      flat: "flat"
+    },
+    statusLabels: {
+      ok: "OK",
+      low: "Low",
+      negative: "Negative",
+      priceMissing: "Price missing"
+    },
+    filters: {
+      all: "All",
+      low: "Low",
+      priceMissing: "Price missing"
+    }
   }
 } as const;

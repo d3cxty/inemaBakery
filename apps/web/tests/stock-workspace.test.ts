@@ -7,7 +7,7 @@ const page = readFileSync(resolve(__dirname, "../src/app/stock/[id]/page.tsx"), 
 
 describe("ingredient workspace actions", () => {
   it("gives admins every ingredient action", () => {
-    expect(getStockActions("admin")).toEqual(["rename", "restock", "adjust", "wastage", "price", "unit"]);
+    expect(getStockActions("admin")).toEqual(["edit", "restock", "adjust", "wastage"]);
   });
 
   it("gives other roles no ingredient actions", () => {
@@ -36,11 +36,12 @@ describe("ingredient workspace actions", () => {
     expect(needsPurchaseUnitSize("sack")).toBe(true);
   });
 
-  it("exposes an admin-only unit sheet with live conversion and frozen-cost guidance", () => {
-    expect(page).toContain('action === "unit"');
-    expect(page).toContain("copy.form.purchaseUnit");
-    expect(page).toContain("previewPurchaseUnit(");
-    expect(page).toContain("copy.form.pastCostsUnchanged");
+  it("replaces the split rename, price and unit sheets with one full-field editor", () => {
+    expect(page).toContain('action === "edit"');
+    expect(page).toContain("IngredientForm");
+    expect(page).toContain("toIngredientFormValues(row)");
+    expect(page).toContain('mode="edit"');
     expect(page).toContain("/ingredients/${id}");
+    expect(page).toContain('method: "PATCH"');
   });
 });

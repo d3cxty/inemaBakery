@@ -6,18 +6,19 @@ const webRoot = resolve(__dirname, "..");
 const source = (path: string) => readFileSync(resolve(webRoot, path), "utf8");
 
 describe("role-safe screen rendering", () => {
-  it("shows stock actions, including rename, only to admins", () => {
+  it("shows the full ingredient editor only to admins", () => {
     const stock = source("src/app/stock/[id]/page.tsx");
     expect(stock).toContain("isAdmin && row !== null");
-    expect(stock).toContain('action === "rename"');
-    expect(stock).toContain('action === "price"');
+    expect(stock).toContain('action === "edit"');
+    expect(stock).toContain("IngredientForm");
+    expect(stock).not.toContain('action === "price"');
   });
 
-  it("submits the typed ingredient name to the rename endpoint", () => {
+  it("sends the full editor values to the ingredient update endpoint", () => {
     const stock = source("src/app/stock/[id]/page.tsx");
     expect(stock).toContain("`/ingredients/${id}`");
     expect(stock).toContain('method: "PATCH"');
-    expect(stock).toContain("name: trimmed");
+    expect(stock).toContain("JSON.stringify(values)");
   });
 
   it("gates the shop sales form on the canRecordSales role check", () => {
