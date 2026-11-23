@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { batchProfitSummary, buildBatchPayload, type BatchFormValues } from "./batch-form";
+import { copy } from "./copy";
 
 describe("batchProfitSummary", () => {
   it("shows the frozen profit snapshot instead of recomputing from live prices", () => {
@@ -98,5 +99,11 @@ describe("buildBatchPayload", () => {
   it("rejects a path without its required source", () => {
     expect(() => buildBatchPayload({ ...base, path: "previous", sourceBatchId: "" })).toThrow();
     expect(() => buildBatchPayload({ ...base, productId: "" })).toThrow();
+  });
+
+  it("requires positive integer output units with the number error", () => {
+    expect(() => buildBatchPayload({ ...base, outputs: [{ tierId: "4", units: "0" }] })).toThrow(copy.production.invalidNumber);
+    expect(() => buildBatchPayload({ ...base, outputs: [{ tierId: "4", units: "1.5" }] })).toThrow(copy.production.invalidNumber);
+    expect(() => buildBatchPayload({ ...base, outputs: [{ tierId: "4", units: "-2" }] })).toThrow(copy.production.invalidNumber);
   });
 });

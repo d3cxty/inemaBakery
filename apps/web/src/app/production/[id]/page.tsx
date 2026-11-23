@@ -34,6 +34,12 @@ type Batch = {
   transfers: Transfer[];
 };
 
+function isConflict(reason: unknown): boolean {
+  if (!(reason instanceof Error)) return false;
+  const failure = reason as Error & { status?: unknown; code?: unknown };
+  return failure.status === 409 || failure.code === "CONFLICT";
+}
+
 export default function ProductionDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
@@ -57,7 +63,7 @@ export default function ProductionDetailPage() {
     return Promise.all([
       apiFetch<Batch>(`/production/${params.id}`),
       apiFetch<{ user: { role: PublicRole } }>("/auth/me"),
-      apiFetch<LinkedRequest[]>("/production-requests").catch(() => [] as LinkedRequest[])
+      apiFetch<LinkedRequest[]>("/production-requests")
     ])
       .then(([detail, auth, requests]) => {
         setBatch(detail);
@@ -129,7 +135,8 @@ export default function ProductionDetailPage() {
       setToast(copy.production.batchDeleted);
       router.push("/production");
     } catch (reason) {
-      setError(`${reason instanceof Error ? reason.message : copy.screens.retryLoad} ${copy.production.deleteBlocked}`);
+      const message = reason instanceof Error ? reason.message : copy.screens.retryLoad;
+      setError(isConflict(reason) ? `${message} ${copy.production.deleteBlocked}` : message);
     } finally {
       setSaving(false);
     }

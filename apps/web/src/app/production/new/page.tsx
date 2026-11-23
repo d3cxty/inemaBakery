@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader, StickyActionBar, type PublicRole } from "../../../components/app-shell";
 import { Icon } from "../../../components/icons";
 import { EmptyState, ErrorState, InputRow, NameSelect, SegmentedControl, Skeleton, StatusBadge, Toast } from "../../../components/ui";
@@ -18,6 +18,7 @@ type Tier = { id: number; productId: number; label: string; priceRwf: string };
 type SourceBatch = { id: number; batchDate: string; deliveryStatus: string };
 type SourceDetail = {
   saleTierId?: number | null;
+  salePriceRwf?: string | null;
   saleUnits?: number | null;
   items: Array<{ ingredientId: number; qtyBase: string; note?: string | null }>;
   outputs: Array<{ tierId: number; units: number }>;
@@ -53,6 +54,7 @@ export default function NewProductionPage() {
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [toast, setToast] = useState("");
   const [savedBatchId, setSavedBatchId] = useState<number | null>(null);
+  const previewRequestRef = useRef(0);
 
   const load = () => {
     setLoadError("");
@@ -106,6 +108,7 @@ export default function NewProductionPage() {
         })),
         outputs: detail.outputs.map((output) => ({ tierId: String(output.tierId), units: String(output.units) })),
         saleTierId: detail.saleTierId === null || detail.saleTierId === undefined ? undefined : String(detail.saleTierId),
+        salePriceRwf: detail.salePriceRwf ?? undefined,
         saleUnits: detail.saleUnits === null || detail.saleUnits === undefined ? undefined : String(detail.saleUnits)
       });
     } catch (reason) {
@@ -136,16 +139,22 @@ export default function NewProductionPage() {
   const payloadKey = payload ? JSON.stringify(payload) : "";
 
   useEffect(() => {
+    const requestId = ++previewRequestRef.current;
     if (!payloadKey) return;
     const request = payload as BatchPayload;
     setPreview(null);
     setPreviewError("");
     void apiFetch<Preview>("/production/preview", { method: "POST", body: JSON.stringify(request) })
-      .then(setPreview)
-      .catch((reason: unknown) => setPreviewError(reason instanceof Error ? reason.message : copy.form.previewFailed));
+      .then((result) => {
+        if (requestId === previewRequestRef.current) setPreview(result);
+      })
+      .catch((reason: unknown) => {
+        if (requestId === previewRequestRef.current) setPreviewError(reason instanceof Error ? reason.message : copy.form.previewFailed);
+      });
   }, [payloadKey, previewAttempt]);
 
   const save = async () => {
+    if (savedBatchId !== null) return;
     if (!payload) {
       setSaveError(payloadProblem || copy.production.incompleteForm);
       return;
@@ -163,7 +172,7 @@ export default function NewProductionPage() {
     }
   };
 
-  const error = loadError || saveError;
+  const error = saveError;
   const saveAsTemplate = values.saveAsTemplate === true;
   const profit = preview?.sale ? batchProfitSummary(preview.sale) : null;
 
@@ -171,9 +180,10 @@ export default function NewProductionPage() {
     <section>
       <PageHeader title={copy.form.logABatch} back="/production" />
       <div className="grid gap-4 p-4 md:max-w-3xl md:p-6">
-        {role === undefined ? <Skeleton className="h-32" /> : null}
-        {role === "alimentation" ? <ErrorState message={copy.screens.askOwner} /> : null}
-        {role !== undefined && role !== "alimentation" ? (
+        {loadError ? <ErrorState message={loadError} onRetry={() => { setSaveError(""); setLoadError(""); void load(); }} /> : null}
+        {!loadError && role === undefined ? <Skeleton className="h-32" /> : null}
+        {!loadError && role === "alimentation" ? <ErrorState message={copy.screens.askOwner} /> : null}
+        {!loadError && role !== undefined && role !== "alimentation" ? (
           <>
             <SegmentedControl options={[copy.production.previousBatch, copy.production.fromScratch]} value={values.path === "previous" ? copy.production.previousBatch : copy.production.fromScratch} onChange={choosePath} />
             <p className="text-sm text-ink-muted">{values.path === "previous" ? copy.production.previousBatchHint : copy.production.scratchHint}</p>
@@ -286,9 +296,9 @@ export default function NewProductionPage() {
           </>
         ) : null}
       </div>
-      {role !== undefined && role !== "alimentation" ? (
+      {!loadError && role !== undefined && role !== "alimentation" ? (
         <StickyActionBar>
-          <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving} onClick={() => void save()}>{copy.form.logBatch}</button>
+          <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving || savedBatchId !== null} onClick={() => void save()}>{copy.form.logBatch}</button>
           {savedBatchId !== null ? <Link href={`/production/${savedBatchId}`} className="mt-2 flex min-h-12 items-center justify-center text-leaf underline">{copy.requests.viewBatch}</Link> : null}
         </StickyActionBar>
       ) : null}

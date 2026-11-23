@@ -49,9 +49,15 @@ function readId(value: string | undefined): number {
   return Number(trimmed);
 }
 
-function readCount(value: string | undefined): number {
+function readNonNegativeCount(value: string | undefined): number {
   const trimmed = value?.trim() ?? "";
   if (!idPattern.test(trimmed)) throw new Error(copy.production.invalidNumber);
+  return Number(trimmed);
+}
+
+function readPositiveCount(value: string | undefined): number {
+  const trimmed = value?.trim() ?? "";
+  if (!idPattern.test(trimmed) || Number(trimmed) <= 0) throw new Error(copy.production.invalidNumber);
   return Number(trimmed);
 }
 
@@ -81,7 +87,7 @@ export function buildBatchPayload(values: BatchFormValues): BatchPayload {
       if (note) built.note = note;
       return built;
     }),
-    outputs: values.outputs.map((output) => ({ tierId: readId(output.tierId), units: readId(output.units) }))
+    outputs: values.outputs.map((output) => ({ tierId: readId(output.tierId), units: readPositiveCount(output.units) }))
   };
 
   if (values.path === "previous") payload.sourceBatchId = readId(values.sourceBatchId);
@@ -96,7 +102,7 @@ export function buildBatchPayload(values: BatchFormValues): BatchPayload {
   const salePrice = readDecimal(values.salePriceRwf);
   if (salePrice) payload.salePriceRwf = salePrice;
   const saleUnits = optional(values.saleUnits);
-  if (saleUnits) payload.saleUnits = readCount(saleUnits);
+  if (saleUnits) payload.saleUnits = readNonNegativeCount(saleUnits);
   if (values.saveAsTemplate) payload.saveAsTemplate = true;
   return payload;
 }

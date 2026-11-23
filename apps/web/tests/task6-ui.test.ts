@@ -85,3 +85,53 @@ describe("Task 6 batch and product UI", () => {
     expect(shell).toContain("[stock, bake, recipes, products]");
   });
 });
+
+describe("Task 6 review fixes", () => {
+  it("renders batch load failures outside the role gate", () => {
+    const page = source("src/app/production/new/page.tsx");
+    expect(page).toContain("{loadError ? <ErrorState message={loadError}");
+    expect(page).toContain("{!loadError && role === undefined ? <Skeleton");
+    expect(page).toContain('{!loadError && role !== undefined && role !== "alimentation" ? (');
+    expect(page.indexOf("{loadError ?")).toBeLessThan(page.indexOf("role === undefined ? <Skeleton"));
+  });
+
+  it("ignores stale preview responses", () => {
+    const page = source("src/app/production/new/page.tsx");
+    expect(page).toContain("const previewRequestRef = useRef(0);");
+    expect(page).toContain("const requestId = ++previewRequestRef.current;");
+    expect(page).toContain("if (requestId === previewRequestRef.current) setPreview(result);");
+    expect(page).toContain("if (requestId === previewRequestRef.current) setPreviewError(");
+  });
+
+  it("copies the frozen sale price when reusing a batch", () => {
+    const page = source("src/app/production/new/page.tsx");
+    expect(page).toContain("salePriceRwf?: string | null;");
+    expect(page).toContain("salePriceRwf: detail.salePriceRwf ?? undefined");
+  });
+
+  it("does not offer to edit or delete synthetic tiers", () => {
+    const page = source("src/app/products/page.tsx");
+    expect(page).toContain("isAdmin && tier.productId !== undefined && tier.id > 0");
+  });
+
+  it("surfaces linked-request load failures", () => {
+    const page = source("src/app/production/[id]/page.tsx");
+    expect(page).toContain('apiFetch<LinkedRequest[]>("/production-requests")');
+    expect(page).not.toContain(".catch(() => [] as LinkedRequest[])");
+  });
+
+  it("only appends the delete-history hint for conflicts and preserves response status", () => {
+    const page = source("src/app/production/[id]/page.tsx");
+    const api = source("src/lib/api.ts");
+    expect(page).toContain("function isConflict(reason: unknown): boolean");
+    expect(page).toContain('setError(isConflict(reason) ? `${message} ${copy.production.deleteBlocked}` : message);');
+    expect(api).toContain("failure.status = response.status;");
+    expect(api).toContain("failure.code = body?.error.code;");
+  });
+
+  it("prevents a second batch save after success", () => {
+    const page = source("src/app/production/new/page.tsx");
+    expect(page).toContain("if (savedBatchId !== null) return;");
+    expect(page).toContain("disabled={saving || savedBatchId !== null}");
+  });
+});

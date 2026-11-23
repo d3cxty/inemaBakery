@@ -15,7 +15,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     if (response.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
       window.location.assign("/login");
     }
-    throw new Error(body?.error.message ?? "Request failed");
+    const failure = new Error(body?.error.message ?? "Request failed") as Error & { status?: number; code?: string };
+    failure.status = response.status;
+    failure.code = body?.error.code;
+    throw failure;
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

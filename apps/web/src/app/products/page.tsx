@@ -193,7 +193,7 @@ export default function ProductsPage() {
                       <span className="font-medium">{tier.label}</span>
                       <span className="flex flex-wrap items-center gap-3">
                         <span className="font-tabular">{formatMoney(tier.priceRwf)}</span>
-                        {isAdmin && tier.id > 0 ? (
+                        {isAdmin && tier.productId !== undefined && tier.id > 0 ? (
                           <>
                             <button type="button" className="min-h-12 rounded-xl border border-mist px-3" aria-label={`${copy.products.editTier} ${tier.label}`} onClick={() => openTier(undefined, tier)}><Icon name="edit" size={16} /></button>
                             <button type="button" className="min-h-12 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.products.deleteTier} ${tier.label}`} onClick={() => { setDeletingTier(tier); setError(""); tierDeleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
