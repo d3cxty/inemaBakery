@@ -179,7 +179,7 @@ export default function StockDetailPage() {
           </div>
         )}
         {action !== "edit" ? (
-          <StickyActionBar>
+          <StickyActionBar variant="sheet">
             <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving} onClick={() => void submit()}>{copy.actions.save}</button>
           </StickyActionBar>
         ) : null}

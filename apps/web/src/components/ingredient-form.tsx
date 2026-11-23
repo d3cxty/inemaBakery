@@ -122,7 +122,7 @@ export function IngredientForm({ mode, initial, onSubmit, submitLabel }: Ingredi
         {preview.conversion}<span className="text-ink-muted"> · {preview.cost}</span>
       </p>
       {error ? <ErrorState message={error} /> : null}
-      <StickyActionBar>
+      <StickyActionBar variant="sheet">
         <button type="submit" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving}>{submitLabel}</button>
       </StickyActionBar>
     </form>

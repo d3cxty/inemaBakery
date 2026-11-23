@@ -31,4 +31,13 @@ describe("users screen", () => {
     expect(page).toContain("<ErrorState");
     expect(page).toContain("void load()");
   });
+
+  it("keeps sheet actions sticky without remounting phone or PIN inputs", () => {
+    expect(page.match(/<StickyActionBar variant="sheet">/g)?.length).toBe(4);
+    expect(page).toContain("<StickyActionBar>\n        <button");
+    expect(page).toContain("value={newPhone} onChange={(event) => setNewPhone(event.target.value)}");
+    expect(page).toContain("value={newPin} onChange={(event) => setNewPin(event.target.value)}");
+    expect(page).not.toContain("key={newPhone}");
+    expect(page).not.toContain("key={newPin}");
+  });
 });

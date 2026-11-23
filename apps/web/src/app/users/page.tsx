@@ -207,7 +207,7 @@ export default function UsersPage() {
           <InputRow label={copy.users.role}>
             <RoleSelect value={newRole} onChange={setNewRole} />
           </InputRow>
-          <StickyActionBar>
+          <StickyActionBar variant="sheet">
             <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-50" disabled={!phoneSchema.safeParse(newPhone).success || !pinSchema.safeParse(newPin).success} onClick={() => void createUser()}>{copy.users.create}</button>
           </StickyActionBar>
         </div>
@@ -218,7 +218,7 @@ export default function UsersPage() {
           <InputRow label={copy.users.role}>
             <RoleSelect value={nextRole} onChange={setNextRole} />
           </InputRow>
-          <StickyActionBar>
+          <StickyActionBar variant="sheet">
             <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface" onClick={() => void changeRole()}>{copy.users.saveRole}</button>
           </StickyActionBar>
         </div>
@@ -229,7 +229,7 @@ export default function UsersPage() {
           <InputRow label={copy.users.pin} helper={copy.users.pinHint}>
             <input className="min-h-12 rounded-xl border border-mist px-3" type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={resetPin} onChange={(event) => setResetPin(event.target.value)} />
           </InputRow>
-          <StickyActionBar>
+          <StickyActionBar variant="sheet">
             <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-50" disabled={!pinSchema.safeParse(resetPin).success} onClick={() => pinUser && void savePin(pinUser.id)}>{copy.users.savePin}</button>
           </StickyActionBar>
         </div>
@@ -238,7 +238,7 @@ export default function UsersPage() {
         <div className="grid gap-4">
           <p className="text-sm">{copy.users.deleteConfirm}</p>
           <p className="text-sm text-ink-muted">{deletingUser?.phone}</p>
-          <StickyActionBar>
+          <StickyActionBar variant="sheet">
             <div className="grid gap-2">
               <button type="button" className="min-h-12 w-full rounded-xl border border-mist" onClick={deleteSheet.onClose}>{copy.users.keepUser}</button>
               <button type="button" className="min-h-12 w-full rounded-xl bg-berry text-surface" onClick={() => deletingUser && void deleteUser(deletingUser.id)}>{copy.users.deleteUser}</button>

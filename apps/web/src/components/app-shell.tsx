@@ -175,7 +175,7 @@ export function PageHeader({ title, back, actions }: { title: string; back?: str
 
 export function StickyActionBar({ children, variant = "page" }: Readonly<{ children: React.ReactNode; variant?: "page" | "sheet" }>) {
   const className = variant === "sheet"
-    ? "sticky bottom-0 z-10 border-t border-mist bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+    ? "sticky bottom-0 z-10 border-t border-mist bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4"
     : "fixed inset-x-0 bottom-16 z-10 border-t border-mist bg-surface p-4 shadow-[0_-2px_8px_rgb(23_33_27/0.08)] md:static md:mt-6 md:shadow-none";
   return <div className={className}>{children}</div>;
 }

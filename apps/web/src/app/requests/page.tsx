@@ -187,7 +187,7 @@ export default function RequestsPage() {
           <InputRow label={copy.requests.notes}>
             <textarea className="min-h-24 rounded-xl border border-mist p-3" value={notes} onChange={(event) => setNotes(event.target.value)} />
           </InputRow>
-          <StickyActionBar><button className="min-h-12 w-full rounded-xl bg-leaf text-surface" onClick={() => void createRequest()}>{copy.requests.create}</button></StickyActionBar>
+          <StickyActionBar variant="sheet"><button className="min-h-12 w-full rounded-xl bg-leaf text-surface" onClick={() => void createRequest()}>{copy.requests.create}</button></StickyActionBar>
         </div>
       </BottomSheet>
       <BottomSheet open={fulfillSheet.open} title={copy.requests.markFulfilled} onClose={fulfillSheet.onClose}>
@@ -195,7 +195,7 @@ export default function RequestsPage() {
           <InputRow label={copy.requests.chooseBatch} helper={copy.screens.transferNoRevenue}>
             <NameSelect ariaLabel={copy.requests.chooseBatch} placeholder={copy.requests.chooseBatch} value={batchId} onChange={setBatchId} options={batchOptions} />
           </InputRow>
-          <StickyActionBar>
+          <StickyActionBar variant="sheet">
             <button className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-50" disabled={!batchId} onClick={() => void fulfill()}>{copy.requests.markFulfilled}</button>
           </StickyActionBar>
         </div>

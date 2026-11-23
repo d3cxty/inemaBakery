@@ -262,26 +262,28 @@ export default function ProductionDetailPage() {
           <QtyStepper value={units} onChange={setUnits} />
           <p className="text-sm text-ink-muted">{selected ? `${available} ${copy.delivery.unitsAvailable}` : ""}</p>
         </div>
-        <button
-          type="button"
-          className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-leaf px-4 text-surface disabled:opacity-50"
-          disabled={saving || units <= 0 || units > available}
-          onClick={() => void send()}
-        >
-          {copy.delivery.sendToShop}
-        </button>
+        <StickyActionBar variant="sheet">
+          <button
+            type="button"
+            className="flex min-h-12 w-full items-center justify-center rounded-xl bg-leaf px-4 text-surface disabled:opacity-50"
+            disabled={saving || units <= 0 || units > available}
+            onClick={() => void send()}
+          >
+            {copy.delivery.sendToShop}
+          </button>
+        </StickyActionBar>
       </BottomSheet>
       <BottomSheet open={dateSheet.open} title={copy.production.editDate} onClose={dateSheet.onClose}>
         <div className="grid gap-4">
           <InputRow label={copy.production.batchDate}>
             <input type="date" className="min-h-12 w-full rounded-xl border border-mist bg-surface px-3" value={dateDraft} onChange={(event) => setDateDraft(event.target.value)} />
           </InputRow>
-          <StickyActionBar><button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving || !dateDraft} onClick={() => void saveDate()}>{copy.actions.save}</button></StickyActionBar>
+          <StickyActionBar variant="sheet"><button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving || !dateDraft} onClick={() => void saveDate()}>{copy.actions.save}</button></StickyActionBar>
         </div>
       </BottomSheet>
       <BottomSheet open={deleteSheet.open} title={copy.production.deleteBatch} onClose={deleteSheet.onClose}>
         <p>{copy.production.deleteBatchConfirm}</p>
-        <StickyActionBar>
+        <StickyActionBar variant="sheet">
           <div className="grid gap-2 md:grid-cols-2">
             <button type="button" className="min-h-12 rounded-xl border border-mist" onClick={deleteSheet.onClose}>{copy.production.keepBatch}</button>
             <button type="button" className="min-h-12 rounded-xl bg-berry text-surface disabled:opacity-60" disabled={saving} onClick={() => void removeBatch()}>{copy.production.deleteBatch}</button>

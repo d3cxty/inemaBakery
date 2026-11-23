@@ -6,23 +6,33 @@ import { formatMoney, formatQuantity } from "../lib/format";
 import type { NameOption } from "../lib/options";
 
 export function BottomSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
-  const dialogRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement;
-    dialogRef.current?.focus();
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeRef.current();
     };
     document.addEventListener("keydown", handleKey);
     return () => {
       document.removeEventListener("keydown", handleKey);
       if (previous instanceof HTMLElement) previous.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
-  return <div className="fixed inset-0 z-30 bg-ink/30" role="dialog" aria-modal="true" aria-label={title} onMouseDown={onClose}><section ref={dialogRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-surface p-4 outline-none md:inset-1/4 md:rounded-2xl" onMouseDown={(event) => event.stopPropagation()}><div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl">{title}</h2><button type="button" className="min-h-12 min-w-12 rounded-xl" aria-label="Close" onClick={onClose}><Icon name="close" /></button></div>{children}</section></div>;
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-ink/30 md:items-center md:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <section className="max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-t-2xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none md:max-w-xl md:rounded-2xl md:pb-4" onClick={(event) => event.stopPropagation()}>
+        <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between bg-surface px-4 py-2">
+          <h2 className="font-heading text-xl">{title}</h2>
+          <button type="button" className="min-h-12 min-w-12 rounded-xl" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+        </div>
+        <div className="grid gap-4 pb-24 md:pb-4">{children}</div>
+      </section>
+    </div>
+  );
 }
 
 export function Money({ value }: { value: string | number }) { return <span className="font-tabular">{formatMoney(value)}</span>; }
