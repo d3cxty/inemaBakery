@@ -1,19 +1,15 @@
 import { Router } from "express";
 import { z } from "zod";
+import { productCreateSchema, productUpdateSchema } from "@inema/domain";
 import type { createDb } from "../db/client.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { createProduct, deleteProduct, deleteTier, updateProduct } from "../services/products-admin.js";
 
 const empty = z.object({});
-const createSchema = z.object({
-  body: z.object({ name: z.string().trim().min(1).max(100), active: z.boolean().optional() }),
-  params: empty,
-  query: empty
-});
+const createSchema = z.object({ body: productCreateSchema, params: empty, query: empty });
 const updateSchema = z.object({
-  body: z.object({ name: z.string().trim().min(1).max(100).optional(), active: z.boolean().optional() })
-    .refine((body) => Object.keys(body).length > 0, { message: "At least one product field is required" }),
+  body: productUpdateSchema,
   params: z.object({ id: z.coerce.number().int().positive() }),
   query: empty
 });

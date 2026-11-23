@@ -8,6 +8,21 @@ export const phoneSchema = z.string().regex(/^(078\d{7}|\+25078\d{7})$/, "Enter 
 export const pinSchema = z.string().regex(/^\d{4,6}$/, "Enter a 4 to 6 digit PIN.");
 export const roleSchema = z.enum(["admin", "worker", "alimentation"]);
 
+export const productWriteFields = z.object({
+  name: z.string().trim().min(1).max(100),
+  active: z.boolean().optional(),
+  priceRwf: z.string().regex(/^\d+(\.\d{1,2})?$/).nullable().optional(),
+  overheadCostRwf: decimalString.optional(),
+  ingredients: z.array(z.object({
+    ingredientId: z.number().int().positive(),
+    qtyBase: decimalString,
+    note: z.string().max(200).optional()
+  })).optional()
+});
+export const productCreateSchema = productWriteFields;
+export const productUpdateSchema = productWriteFields.partial()
+  .refine((body) => Object.keys(body).length > 0, { message: "At least one product field is required" });
+
 export const createUserSchema = z.object({
   phone: phoneSchema,
   pin: pinSchema,

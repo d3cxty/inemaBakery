@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
-import { productTiers, products } from "../db/schema.js";
+import { productTiers, products, recipeItems, recipes } from "../db/schema.js";
 
 export type Db = ReturnType<typeof createDb>["db"];
 
@@ -19,9 +19,27 @@ export async function listProducts(db: Db) {
   const rows = await db.select().from(products);
   const legacy = new Set(["Sambusa", "Mandazi", "Bread"]);
   if (rows.length === 0) {
-    return canonicalProducts.map((name) => ({ id: 0, name, active: true, actorUserId: null }));
+    return canonicalProducts.map((name) => ({ id: 0, name, active: true, actorUserId: null, priceRwf: null }));
   }
-  return rows.filter((row) => !legacy.has(row.name));
+  return rows.filter((row) => !legacy.has(row.name)).map((row) => ({
+    id: row.id, name: row.name, active: row.active, actorUserId: row.actorUserId, priceRwf: row.priceRwf
+  }));
+}
+
+export async function getProductDetail(db: Db, id: number) {
+  const [product] = await db.select().from(products).where(eq(products.id, id));
+  if (!product) throw Object.assign(new Error("Product not found"), { code: "NOT_FOUND", status: 404 });
+  const [recipe] = await db.select().from(recipes).where(eq(recipes.productId, id));
+  const items = recipe
+    ? await db.select().from(recipeItems).where(eq(recipeItems.recipeId, recipe.id))
+    : [];
+  return {
+    ...product,
+    overheadCostRwf: recipe?.overheadCostRwf ?? "0",
+    ingredients: items.map((item) => ({
+      ingredientId: item.ingredientId, qtyBase: item.qtyBase, note: item.note
+    }))
+  };
 }
 
 export async function listTiers(db: Db) {

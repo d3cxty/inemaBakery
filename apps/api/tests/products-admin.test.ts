@@ -5,12 +5,15 @@ import {
   productionRequests,
   productTiers,
   products,
+  recipeItems,
+  recipes,
   recipeYields,
   sales,
   shopStock,
   shopTransfers
 } from "../src/db/schema.js";
 import { createProduct, deleteProduct, deleteTier, updateProduct } from "../src/services/products-admin.js";
+import { getProductDetail } from "../src/services/products.js";
 
 type Row = Record<string, unknown>;
 
@@ -104,5 +107,49 @@ describe("tier admin service", () => {
     const db = fakeDb({ remove: () => { removed += 1; } });
     await expect(deleteTier(db, 5)).resolves.toEqual({ id: 1 });
     expect(removed).toBe(1);
+  });
+});
+
+describe("product and recipe are one record", () => {
+  it("creates a product with its price, overhead and base-unit ingredient lines", async () => {
+    const inserted: Array<[unknown, Row]> = [];
+    const db = fakeDb({ insert: (table, values) => inserted.push([table, values]) });
+    await createProduct(db, {
+      name: "Cake big", priceRwf: "500", overheadCostRwf: "250",
+      ingredients: [
+        { ingredientId: 1, qtyBase: "200" },
+        { ingredientId: 2, qtyBase: "3", note: "per cake" }
+      ]
+    });
+    expect(inserted.find(([table]) => table === products)?.[1]).toMatchObject({ name: "Cake big", priceRwf: "500" });
+    expect(inserted.find(([table]) => table === recipes)?.[1]).toMatchObject({ productId: 100, overheadCostRwf: "250" });
+    const lineRows = inserted.find(([table]) => table === recipeItems)?.[1] as Row[];
+    expect(lineRows).toHaveLength(2);
+    expect(lineRows[1]).toMatchObject({ ingredientId: 2, qtyBase: "3", note: "per cake" });
+  });
+
+  it("clears a price to null without inventing zero", async () => {
+    const updated: Row[] = [];
+    const db = fakeDb({
+      select: (table) => table === products ? [{ id: 3, name: "Cake", active: true }] : [],
+      update: (_table, values) => updated.push(values)
+    });
+    await updateProduct(db, 3, { priceRwf: null });
+    expect(updated).toEqual([{ priceRwf: null }]);
+  });
+
+  it("reads a product detail with its recipe lines and overhead", async () => {
+    const db = fakeDb({
+      select: (table) => {
+        if (table === products) return [{ id: 3, name: "Cake", active: true, priceRwf: "300" }];
+        if (table === recipes) return [{ id: 9, productId: 3, overheadCostRwf: "100" }];
+        if (table === recipeItems) return [{ recipeId: 9, ingredientId: 4, qtyBase: "250", note: "flour" }];
+        return [];
+      }
+    });
+    await expect(getProductDetail(db, 3)).resolves.toMatchObject({
+      id: 3, name: "Cake", priceRwf: "300", overheadCostRwf: "100",
+      ingredients: [{ ingredientId: 4, qtyBase: "250", note: "flour" }]
+    });
   });
 });

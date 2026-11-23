@@ -6,6 +6,8 @@ import {
   productionRequests,
   productTiers,
   products,
+  recipeItems,
+  recipes,
   recipeYields,
   sales,
   shopStock,
@@ -13,6 +15,44 @@ import {
 } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
+type TransactionDb = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type WriteDb = Db | TransactionDb;
+
+type RecipeLineInput = { ingredientId: number; qtyBase: string; note?: string | null };
+type ProductWriteInput = {
+  name: string;
+  active?: boolean;
+  priceRwf?: string | null;
+  overheadCostRwf?: string;
+  ingredients?: RecipeLineInput[];
+};
+
+async function saveRecipe(db: WriteDb, product: { id: number; name: string }, input: Partial<ProductWriteInput>) {
+  if (input.ingredients === undefined && input.overheadCostRwf === undefined) return;
+  const [existing] = await db.select().from(recipes).where(eq(recipes.productId, product.id));
+  let recipeId: number;
+  if (existing) {
+    recipeId = existing.id;
+    await db.update(recipes).set({
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.overheadCostRwf === undefined ? {} : { overheadCostRwf: input.overheadCostRwf })
+    }).where(eq(recipes.id, existing.id));
+    await db.delete(recipeItems).where(eq(recipeItems.recipeId, existing.id));
+  } else {
+    const [created] = await db.insert(recipes).values({
+      productId: product.id,
+      name: product.name,
+      overheadCostRwf: input.overheadCostRwf ?? "0",
+      baseRecipeUnits: 0
+    }).returning();
+    recipeId = created.id;
+  }
+  if (input.ingredients?.length) {
+    await db.insert(recipeItems).values(input.ingredients.map((line) => ({
+      recipeId, ingredientId: line.ingredientId, qtyBase: line.qtyBase, note: line.note ?? null
+    })));
+  }
+}
 
 function conflict(message: string) {
   return Object.assign(new Error(message), { code: "CONFLICT", status: 409 });
@@ -21,12 +61,17 @@ function notFound(message: string) {
   return Object.assign(new Error(message), { code: "NOT_FOUND", status: 404 });
 }
 
-export async function createProduct(db: Db, input: { name: string; active?: boolean }) {
+export async function createProduct(db: Db, input: ProductWriteInput) {
   try {
-    const [created] = await db.insert(products).values({
-      name: input.name, active: input.active ?? true
-    }).returning();
-    return created;
+    return await db.transaction(async (tx) => {
+      const [created] = await tx.insert(products).values({
+        name: input.name,
+        active: input.active ?? true,
+        ...(input.priceRwf === undefined ? {} : { priceRwf: input.priceRwf })
+      }).returning();
+      await saveRecipe(tx, created, input);
+      return created;
+    });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "23505") {
       throw conflict("Product name already in use");
@@ -35,15 +80,19 @@ export async function createProduct(db: Db, input: { name: string; active?: bool
   }
 }
 
-export async function updateProduct(db: Db, id: number, input: { name?: string; active?: boolean }) {
+export async function updateProduct(db: Db, id: number, input: Partial<ProductWriteInput>) {
   const [current] = await db.select().from(products).where(eq(products.id, id));
   if (!current) throw notFound("Product not found");
   try {
-    const [updated] = await db.update(products).set({
-      ...(input.name === undefined ? {} : { name: input.name }),
-      ...(input.active === undefined ? {} : { active: input.active })
-    }).where(eq(products.id, id)).returning();
-    return updated;
+    return await db.transaction(async (tx) => {
+      const [updated] = await tx.update(products).set({
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.active === undefined ? {} : { active: input.active }),
+        ...(input.priceRwf === undefined ? {} : { priceRwf: input.priceRwf })
+      }).where(eq(products.id, id)).returning();
+      await saveRecipe(tx, { id, name: input.name ?? current.name }, input);
+      return updated;
+    });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "23505") {
       throw conflict("Product name already in use");

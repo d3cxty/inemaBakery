@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { productTiers, products } from "../src/db/schema.js";
-import { listTiers } from "../src/services/products.js";
+import { listProducts, listTiers } from "../src/services/products.js";
 
 type Row = Record<string, unknown>;
 
@@ -35,5 +35,18 @@ describe("product tier catalog", () => {
 
     expect(tiers.length).toBeGreaterThan(0);
     expect(tiers.every((tier) => typeof tier.productName === "string" && tier.productName.length > 0)).toBe(true);
+  });
+
+  it("lists current product prices with the product, including missing prices", async () => {
+    const rows = new Map<unknown, Row[]>([
+      [products, [
+        { id: 1, name: "Cake big", active: true, priceRwf: "500" },
+        { id: 2, name: "Amandazi ipaki", active: true, priceRwf: null }
+      ]]
+    ]);
+    await expect(listProducts(fakeDb(rows) as never)).resolves.toEqual([
+      { id: 1, name: "Cake big", active: true, priceRwf: "500" },
+      { id: 2, name: "Amandazi ipaki", active: true, priceRwf: null }
+    ]);
   });
 });
