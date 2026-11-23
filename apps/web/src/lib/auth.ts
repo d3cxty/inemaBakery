@@ -6,3 +6,13 @@ export function normalizeLoginPhone(phone: string): string {
 export function buildLoginPayload(phone: string, pin: string): { phone: string; pin: string } {
   return { phone: normalizeLoginPhone(phone), pin };
 }
+
+export function loginErrorMessage(message: string, fallback: string): string {
+  const showDirectly = [
+    "Too many",
+    "Wrong phone",
+    "phone or PIN",
+    "Set up the database"
+  ].some((fragment) => message.includes(fragment));
+  return showDirectly ? message : fallback;
+}

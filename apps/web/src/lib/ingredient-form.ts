@@ -50,7 +50,7 @@ export function ingredientFormPreview(values: IngredientFormValues): IngredientF
 
   const unit = copy.form.baseUnits[resolved.baseUnit];
   const conversion = copy.form.conversionLine
-    .replace("{purchase}", values.purchaseUnitType)
+    .replace("{purchase}", copy.form.purchaseUnits[values.purchaseUnitType])
     .replace("{base}", formatBaseQuantity(resolved.baseQtyPerPurchaseUnit))
     .replace("{unit}", unit);
   const price = optionalText(values.purchasePriceRwf);

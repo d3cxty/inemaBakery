@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "../../components/icons";
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
-import { buildLoginPayload, normalizeLoginPhone } from "../../lib/auth";
+import { buildLoginPayload, loginErrorMessage, normalizeLoginPhone } from "../../lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,9 +32,7 @@ export default function LoginPage() {
       router.replace("/");
     } catch (loginError) {
       const message = loginError instanceof Error ? loginError.message : copy.login.loginFailed;
-      if (message.includes("Too many")) setError(copy.login.rateLimited);
-      else if (message.includes("Wrong phone") || message.includes("phone or PIN")) setError(copy.login.wrongPhoneOrPin);
-      else setError(copy.login.loginFailed);
+      setError(loginErrorMessage(message, copy.login.loginFailed));
       setPin("");
     } finally {
       setSubmitting(false);

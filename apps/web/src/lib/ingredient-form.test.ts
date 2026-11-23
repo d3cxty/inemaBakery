@@ -8,7 +8,7 @@ describe("ingredientFormPreview", () => {
       purchaseUnitType: "carton",
       size: "30",
       purchasePriceRwf: "60000"
-    })).toEqual({ conversion: "1 carton = 30 piece", cost: "RWF 2,000.0000 per piece" });
+    })).toEqual({ conversion: "1 Carton = 30 piece", cost: "RWF 2,000.0000 per piece" });
   });
 
   it("converts a packet share to its base unit and derives its cost per base unit", () => {
@@ -18,7 +18,7 @@ describe("ingredientFormPreview", () => {
       packetBase: "pc",
       packetShare: "0.1",
       purchasePriceRwf: "500"
-    })).toEqual({ conversion: "1 packet = 0.1 piece", cost: "RWF 5,000.0000 per piece" });
+    })).toEqual({ conversion: "1 Packet = 0.1 piece", cost: "RWF 5,000.0000 per piece" });
   });
 
   it("derives the price per base unit for a kilogram purchase", () => {
