@@ -33,6 +33,32 @@ export const batchTemplateWriteSchema = z.object({
   })).min(1)
 });
 
+export const productionRequestWriteSchema = z.object({
+  productId: z.number().int().positive(),
+  quantity: z.number().int().positive(),
+  notes: z.string().max(500).nullable().optional()
+}).strict();
+
+export const shopTransferWriteSchema = z.object({
+  batchId: z.number().int().positive(),
+  productionRequestId: z.number().int().positive().nullable().optional(),
+  productId: z.number().int().positive(),
+  unitsSent: z.number().int().positive()
+}).strict();
+
+export const shopSaleRowSchema = z.object({
+  productId: z.number().int().positive(),
+  unitsSold: z.number().int().nonnegative(),
+  paymentMethod: paymentMethodSchema
+}).strict();
+
+export const shopEndOfDayRowSchema = z.object({
+  productId: z.number().int().positive(),
+  unsoldUnits: z.number().int().nonnegative().optional(),
+  leftoverUnits: z.number().int().nonnegative().optional(),
+  wastageUnits: z.number().int().nonnegative().optional()
+}).strict();
+
 export const productCreateSchema = productWriteFields;
 export const productUpdateSchema = productWriteFields.partial()
   .refine((body) => Object.keys(body).length > 0, { message: "At least one product field is required" });

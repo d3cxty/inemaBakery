@@ -983,7 +983,7 @@
           "name": "tier_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "quantity": {
           "name": "quantity",
@@ -1479,7 +1479,7 @@
           "name": "tier_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "product_id": {
           "name": "product_id",
@@ -1774,7 +1774,7 @@
           "name": "tier_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "units_available": {
           "name": "units_available",
@@ -1901,7 +1901,7 @@
           "name": "tier_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "product_id": {
           "name": "product_id",

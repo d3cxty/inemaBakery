@@ -4,8 +4,10 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
-import { auditLog, productionRequests, products, productTiers, shopStock, shopTransfers, users } from "../src/db/schema.js";
-import { attachTransferInfo } from "../src/services/transfers.js";
+import { auditLog, productionBatchOutputs, productionRequests, products, productTiers, shopStock, shopTransfers, users } from "../src/db/schema.js";
+import { createProductionRequest, patchProductionRequest } from "../src/services/requests.js";
+import { attachTransferInfo, confirmShopTransfer, createShopTransfer } from "../src/services/transfers.js";
+import { fakeDb, type FakeWrite } from "./helpers/fake-db.js";
 
 function appFor(role: "admin" | "worker" | "alimentation") {
   const user = { id: 1, phone: "0788123456", role, active: true };
@@ -22,13 +24,51 @@ async function agentFor(role: "admin" | "worker" | "alimentation") {
   return agent;
 }
 
-describe("shop transfer labels", () => {
-  it("attaches tier and product names to transfer rows", () => {
+describe("product-keyed request and transfer reads", () => {
+  it("normalizes a transfer to a product name without exposing a tier label", () => {
     const [enriched] = attachTransferInfo(
-      [{ id: 1, batchId: 3, tierId: 11, productionRequestId: 9, unitsSent: 4, status: "pending", confirmedAt: null }],
-      { tiers: [{ id: 11, label: "Large", productId: 5 }], products: [{ id: 5, name: "Bread" }] }
+      [{ id: 1, batchId: 3, productId: 5, tierId: 11, productionRequestId: 9, unitsSent: 4, status: "pending", confirmedAt: null }],
+      { tiers: [{ id: 11, label: "Large", productId: 5 }], products: [{ id: 5, name: "Sandwich" }] }
     );
-    expect(enriched).toMatchObject({ tierLabel: "Large", productName: "Bread", batchId: 3, productionRequestId: 9 });
+    expect(enriched).toMatchObject({ productId: 5, productName: "Sandwich", batchId: 3, productionRequestId: 9 });
+    expect(enriched).not.toHaveProperty("tierLabel");
+  });
+
+  it("normalizes a legacy transfer with only a tier id to its product", () => {
+    const [enriched] = attachTransferInfo(
+      [{ id: 2, batchId: 3, productId: null, tierId: 11, productionRequestId: null, unitsSent: 2, status: "pending", confirmedAt: null }],
+      { tiers: [{ id: 11, label: "Large", productId: 5 }], products: [{ id: 5, name: "Sandwich" }] }
+    );
+    expect(enriched).toMatchObject({ productId: 5, productName: "Sandwich" });
+  });
+});
+
+describe("product-keyed request and transfer writes", () => {
+  it("stores a production request by product id with no tier write", async () => {
+    const writes: FakeWrite[] = [];
+    const db = fakeDb({ insert: (write) => writes.push(write) });
+    const created = await createProductionRequest(db, { productId: 5, quantity: 12, notes: "More bread", actorUserId: 3 });
+    expect(created).toMatchObject({ productId: 5, tierId: null, quantity: 12, status: "pending" });
+    expect(writes.find((write) => write.table === productionRequests)?.values).toMatchObject({ productId: 5, tierId: null });
+  });
+
+  it("reserves a transfer against the batch output for that product", async () => {
+    const writes: FakeWrite[] = [];
+    const db = fakeDb({
+      select: (table) => table === productionBatchOutputs ? [{ units: 10 }] : [],
+
+      insert: (write) => writes.push(write)
+    });
+    const transfer = await createShopTransfer(db, { batchId: 7, productId: 5, unitsSent: 4, actorUserId: 3 });
+    expect(transfer).toMatchObject({ productId: 5, tierId: null, unitsSent: 4, status: "pending" });
+    expect(writes.find((write) => write.table === shopTransfers)?.values).toMatchObject({ productId: 5, tierId: null });
+  });
+
+  it("rejects tier fields on request and transfer payloads", async () => {
+    const shop = await agentFor("alimentation");
+    expect((await shop.post("/api/v1/production-requests").send({ productId: 5, tierId: 11, quantity: 2 })).status).toBe(400);
+    const worker = await agentFor("worker");
+    expect((await worker.post("/api/v1/shop-transfers").send({ batchId: 7, productId: 5, tierId: 11, unitsSent: 2 })).status).toBe(400);
   });
 });
 
@@ -82,10 +122,7 @@ describe.skipIf(!testUrl)("Task 8 database integration", () => {
       const [product] = await db.insert(products).values({ name: `Task 8 Product ${suffix}` }).returning();
       const [tier] = await db.insert(productTiers).values({ productId: product.id, label: `Tier ${suffix}`, priceRwf: "100" }).returning();
 
-      const { createProductionRequest, patchProductionRequest } = await import("../src/services/requests.js");
-      const { createShopTransfer, confirmShopTransfer } = await import("../src/services/transfers.js");
-
-      const created = await createProductionRequest(db, { productId: product.id, tierId: tier.id, quantity: 12, notes: "Test request", actorUserId: shop.id });
+      const created = await createProductionRequest(db, { productId: product.id, quantity: 12, notes: "Test request", actorUserId: shop.id });
       expect(created.status).toBe("pending");
 
       const batchId = 1;
@@ -97,7 +134,7 @@ describe.skipIf(!testUrl)("Task 8 database integration", () => {
       const fulfilled = await patchProductionRequest(db, created.id, { status: "fulfilled", batchId: batch[0].id, actorUserId: worker.id });
       expect(fulfilled.status).toBe("fulfilled");
 
-      const transfer = await createShopTransfer(db, { batchId: batch[0].id, productionRequestId: created.id, tierId: tier.id, unitsSent: 12, actorUserId: worker.id });
+      const transfer = await createShopTransfer(db, { batchId: batch[0].id, productionRequestId: created.id, productId: product.id, unitsSent: 12, actorUserId: worker.id });
       expect(transfer.status).toBe("pending");
       const before = await db.select().from(shopStock).where(sql`${shopStock.productId} = ${product.id} AND ${shopStock.tierId} = ${tier.id}`);
       expect(before).toHaveLength(0);

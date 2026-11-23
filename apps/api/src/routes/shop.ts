@@ -1,3 +1,4 @@
+import { shopEndOfDayRowSchema, shopSaleRowSchema } from "@inema/domain";
 import { Router } from "express";
 import { z } from "zod";
 import type { createDb } from "../db/client.js";
@@ -9,11 +10,7 @@ const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const salesQuery = z.object({ body: z.object({}), params: z.object({}), query: z.object({ date: dateString }) });
 const daySchema = z.object({
   body: z.object({
-    rows: z.array(z.object({
-      tierId: z.number().int().positive(),
-      unitsSold: z.number().int().nonnegative(),
-      paymentMethod: z.enum(["cash", "momo", "credit"])
-    }))
+    rows: z.array(shopSaleRowSchema)
   }),
   params: z.object({ date: dateString }),
   query: z.object({})
@@ -24,12 +21,7 @@ const endOfDaySchema = z.object({
     countedCashRwf: z.union([z.number().nonnegative(), z.string().regex(/^\d+(\.\d{1,2})?$/)]),
     countedMomoRwf: z.union([z.number().nonnegative(), z.string().regex(/^\d+(\.\d{1,2})?$/)]),
     reason: z.string().max(500).nullable().optional(),
-    rows: z.array(z.object({
-      tierId: z.number().int().positive(),
-      unsoldUnits: z.number().int().nonnegative().optional(),
-      leftoverUnits: z.number().int().nonnegative().optional(),
-      wastageUnits: z.number().int().nonnegative().optional()
-    })).default([])
+    rows: z.array(shopEndOfDayRowSchema).default([])
   }),
   params: z.object({}),
   query: z.object({})
@@ -62,14 +54,14 @@ export function shopRouter(db: ReturnType<typeof createDb>["db"]) {
     } catch (error) { next(error); }
   });
 
-  router.get("/balance/:tierId", async (request, response, next) => {
+  router.get("/balance/:productId", async (request, response, next) => {
     try {
-      const tierId = Number(request.params.tierId);
-      if (!Number.isInteger(tierId) || tierId <= 0) {
-        response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid tier id" } });
+      const productId = Number(request.params.productId);
+      if (!Number.isInteger(productId) || productId <= 0) {
+        response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid product id" } });
         return;
       }
-      response.json(await getShopBalance(db, tierId));
+      response.json(await getShopBalance(db, productId));
     } catch (error) { next(error); }
   });
 

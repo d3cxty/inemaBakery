@@ -1,18 +1,19 @@
 import { Decimal } from "decimal.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
-import { auditLog, productTiers, sales, shopReconciliations, shopStock, shopTransfers } from "../db/schema.js";
+import { auditLog, productTiers, products, sales, shopReconciliations, shopStock, shopTransfers } from "../db/schema.js";
 
 type Db = ReturnType<typeof createDb>["db"];
+type SaleInsert = typeof sales.$inferInsert;
 
 type SalesRow = {
-  tierId: number;
+  productId: number;
   unitsSold: number;
   paymentMethod: "cash" | "momo" | "credit";
 };
 
 type EndOfDayRow = {
-  tierId: number;
+  productId: number;
   unsoldUnits?: number;
   leftoverUnits?: number;
   wastageUnits?: number;
@@ -32,25 +33,40 @@ export function calculateReconciliation(expectedRwf: number | string, countedCas
   return { expected: expected.toString(), counted: counted.toString(), variance: counted.minus(expected).toString() };
 }
 
+async function legacyTierIds(db: Db, productId: number) {
+  const rows = await db.select({ id: productTiers.id }).from(productTiers).where(eq(productTiers.productId, productId));
+  return rows.map((row) => row.id);
+}
+
+async function findShopStock(db: Db, productId: number, tierIds: number[]) {
+  const productRows = await db.select().from(shopStock).where(and(eq(shopStock.productId, productId), isNull(shopStock.tierId)));
+  if (productRows.length || !tierIds.length) return productRows;
+  return db.select().from(shopStock).where(inArray(shopStock.tierId, tierIds));
+}
+
 export async function getShopSales(db: Db, saleDate: string) {
   if (!db) return [];
   return db.select().from(sales).where(eq(sales.saleDate, saleDate));
 }
 
 export async function replaceShopSales(db: Db, saleDate: string, rows: SalesRow[], actorUserId: number) {
-  if (!db) return rows.map((row) => ({ saleDate, tierId: row.tierId, unitsSold: row.unitsSold, paymentMethod: row.paymentMethod, unitPriceRwf: "0", totalRevenueRwf: "0", actorUserId }));
+  if (!db) {
+    if (rows.length) throw Object.assign(new Error("Sales require a configured database"), { code: "VALIDATION_ERROR", status: 400 });
+    return [];
+  }
   return db.transaction(async (tx) => {
-    const previousRows = await tx.select({ tierId: sales.tierId, unitsSold: sales.unitsSold }).from(sales).where(eq(sales.saleDate, saleDate));
+    const previousRows = await tx.select({ productId: sales.productId, unitsSold: sales.unitsSold }).from(sales).where(eq(sales.saleDate, saleDate));
     await tx.delete(sales).where(eq(sales.saleDate, saleDate));
-    const values = [];
+    const values: SaleInsert[] = [];
     for (const row of rows) {
-      const [tier] = await tx.select().from(productTiers).where(eq(productTiers.id, row.tierId));
-      if (!tier) throw Object.assign(new Error("Tier not found"), { code: "NOT_FOUND", status: 404 });
-      if (tier.priceRwf === null) throw Object.assign(new Error("price missing"), { code: "CONFLICT", status: 409 });
-      const unitPrice = new Decimal(tier.priceRwf);
+      const [product] = await tx.select().from(products).where(eq(products.id, row.productId));
+      if (!product) throw Object.assign(new Error("Product not found"), { code: "NOT_FOUND", status: 404 });
+      if (product.priceRwf === null) throw Object.assign(new Error("price missing"), { code: "VALIDATION_ERROR", status: 400 });
+      const unitPrice = new Decimal(product.priceRwf);
       values.push({
         saleDate,
-        tierId: row.tierId,
+        productId: row.productId,
+        tierId: null,
         unitsSold: row.unitsSold,
         unitPriceRwf: unitPrice.toString(),
         totalRevenueRwf: unitPrice.times(row.unitsSold).toString(),
@@ -60,16 +76,20 @@ export async function replaceShopSales(db: Db, saleDate: string, rows: SalesRow[
     }
 
     const inserted = values.length ? await tx.insert(sales).values(values).returning() : [];
-    const previousByTier = new Map<number, number>();
-    for (const row of previousRows) previousByTier.set(row.tierId, (previousByTier.get(row.tierId) ?? 0) + row.unitsSold);
-    const nextByTier = new Map<number, number>();
-    for (const row of rows) nextByTier.set(row.tierId, (nextByTier.get(row.tierId) ?? 0) + row.unitsSold);
-    const affectedTiers = new Set([...previousByTier.keys(), ...nextByTier.keys()]);
-    for (const tierId of affectedTiers) {
-      const [stock] = await tx.select().from(shopStock).where(eq(shopStock.tierId, tierId));
-      if (stock) {
-        const oldUnits = previousByTier.get(tierId) ?? 0;
-        const nextUnits = nextByTier.get(tierId) ?? 0;
+    const previousByProduct = new Map<number, number>();
+    for (const row of previousRows) {
+      if (row.productId === null) continue;
+      previousByProduct.set(row.productId, (previousByProduct.get(row.productId) ?? 0) + row.unitsSold);
+    }
+    const nextByProduct = new Map<number, number>();
+    for (const row of rows) nextByProduct.set(row.productId, (nextByProduct.get(row.productId) ?? 0) + row.unitsSold);
+    const affectedProducts = new Set([...previousByProduct.keys(), ...nextByProduct.keys()]);
+    for (const productId of affectedProducts) {
+      const tierIds = await legacyTierIds(tx as unknown as Db, productId);
+      const stockRows = await findShopStock(tx as unknown as Db, productId, tierIds);
+      const oldUnits = previousByProduct.get(productId) ?? 0;
+      const nextUnits = nextByProduct.get(productId) ?? 0;
+      for (const stock of stockRows) {
         await tx.update(shopStock).set({
           unitsAvailable: stock.unitsAvailable + oldUnits - nextUnits,
           unitsSold: stock.unitsSold - oldUnits + nextUnits,
@@ -89,14 +109,23 @@ export async function replaceShopSales(db: Db, saleDate: string, rows: SalesRow[
   });
 }
 
-export async function getShopBalance(db: Db, productTierId: number) {
+export async function getShopBalance(db: Db, productId: number) {
   if (!db) return { sent: 0, sold: 0, unsoldOrWasted: 0, balance: 0 };
-  const sentRows = await db.select({ unitsSent: shopTransfers.unitsSent }).from(shopTransfers).where(and(eq(shopTransfers.tierId, productTierId), eq(shopTransfers.status, "confirmed")));
-  const saleRows = await db.select({ unitsSold: sales.unitsSold }).from(sales).where(eq(sales.tierId, productTierId));
-  const [stock] = await db.select().from(shopStock).where(eq(shopStock.tierId, productTierId));
+  const tierIds = await legacyTierIds(db, productId);
+  const transferMatch = tierIds.length
+    ? or(eq(shopTransfers.productId, productId), inArray(shopTransfers.tierId, tierIds))
+    : eq(shopTransfers.productId, productId);
+  const saleMatch = tierIds.length
+    ? or(eq(sales.productId, productId), inArray(sales.tierId, tierIds))
+    : eq(sales.productId, productId);
+  const [sentRows, saleRows, stockRows] = await Promise.all([
+    db.select({ unitsSent: shopTransfers.unitsSent }).from(shopTransfers).where(and(eq(shopTransfers.status, "confirmed"), transferMatch)),
+    db.select({ unitsSold: sales.unitsSold }).from(sales).where(saleMatch),
+    findShopStock(db, productId, tierIds)
+  ]);
   const sentTotal = sentRows.reduce((total, row) => total + row.unitsSent, 0);
   const soldTotal = saleRows.reduce((total, row) => total + row.unitsSold, 0);
-  const unsoldOrWasted = (stock?.unsoldUnits ?? 0) + (stock?.wastedUnits ?? 0);
+  const unsoldOrWasted = stockRows.reduce((total, row) => total + row.unsoldUnits + row.wastedUnits, 0);
   return {
     sent: sentTotal,
     sold: soldTotal,
@@ -158,8 +187,9 @@ export async function endOfDay(db: Db, input: {
       const unsold = row.unsoldUnits ?? 0;
       const leftover = row.leftoverUnits ?? 0;
       const wastage = row.wastageUnits ?? 0;
-      const [existing] = await tx.select().from(shopStock).where(eq(shopStock.tierId, row.tierId));
-      if (existing) {
+      const tierIds = await legacyTierIds(tx as unknown as Db, row.productId);
+      const stockRows = await findShopStock(tx as unknown as Db, row.productId, tierIds);
+      for (const existing of stockRows) {
         const removed = unsold + wastage;
         await tx.update(shopStock).set({
           unitsAvailable: Math.max(0, existing.unitsAvailable - removed),
@@ -184,7 +214,7 @@ export async function endOfDay(db: Db, input: {
         varianceRwf: reconciliation.variance,
         reason: input.reason ?? null,
         counts: input.rows.map((row) => ({
-          tierId: row.tierId,
+          productId: row.productId,
           unsoldUnits: row.unsoldUnits ?? 0,
           leftoverUnits: row.leftoverUnits ?? 0,
           wastageUnits: row.wastageUnits ?? 0

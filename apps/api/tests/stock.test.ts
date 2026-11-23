@@ -1,6 +1,7 @@
 import { createDb } from "../src/db/client.js";
-import { ingredients, stockMovements } from "../src/db/schema.js";
+import { auditLog, ingredients, stockMovements } from "../src/db/schema.js";
 import { adjustStock, calculateRestockUnitCost, logWastage, restock } from "../src/services/stock.js";
+import { fakeDb, type FakeWrite } from "./helpers/fake-db.js";
 import { eq, sql } from "drizzle-orm";
 import { weightedAverageCost } from "@inema/domain";
 import { describe, expect, it } from "vitest";
@@ -32,6 +33,28 @@ describe("stock valuation", () => {
     });
     expect(latest.toString()).toBe("2");
     expect(manual.toString()).toBe("1.75");
+  });
+
+  it("keeps one immutable restock movement with a frozen unit cost", async () => {
+    const writes: FakeWrite[] = [];
+    const db = fakeDb({
+      select: () => [{
+        id: 1, name: "Flour", baseUnit: "gram", baseQtyPerPurchaseUnit: "1000",
+        currentStock: "0", unitCostRwf: null, lowStockThreshold: "100"
+      }],
+      insert: (write) => writes.push(write)
+    });
+    const result = await restock(db, {
+      ingredientId: 1, qty: "1", purchaseUnit: "kg", unitPriceRwf: "2000",
+      valuationMode: "weighted_average", actorUserId: null
+    });
+    expect(result).toMatchObject({ newUnitCost: "2" });
+    expect(writes.find((write) => write.table === stockMovements)?.values).toMatchObject({
+      movementType: "restock", qtyDelta: "1000", unitCostAtMoveRwf: "2", totalCostRwf: "2000"
+    });
+    expect(writes.find((write) => write.table === auditLog)?.values).toMatchObject({
+      action: "stock.restock", entityType: "stock_movements"
+    });
   });
 });
 

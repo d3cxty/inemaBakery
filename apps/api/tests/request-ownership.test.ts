@@ -21,14 +21,14 @@ describe("production request enrichment", () => {
   ];
   const lookup = {
     products: [{ id: 9, name: "Bread" }],
-    tiers: [{ id: 11, label: "Large" }, { id: 12, label: "Small" }],
     transfers: [{ batchId: 3, status: "pending" as const }, { batchId: 4, status: "confirmed" as const }]
   };
 
-  it("attaches names, the fulfilled batch and delivery status", () => {
+  it("attaches product names, the fulfilled batch and delivery status", () => {
     const enriched = attachRequestInfo(rows, lookup);
-    expect(enriched[0]).toMatchObject({ productName: "Bread", tierLabel: "Large", fulfilledBatchId: 3, deliveryStatus: "pending_delivery" });
-    expect(enriched[1]).toMatchObject({ productName: "Bread", tierLabel: "Small", fulfilledBatchId: null, deliveryStatus: null });
+    expect(enriched[0]).toMatchObject({ productName: "Bread", fulfilledBatchId: 3, deliveryStatus: "pending_delivery" });
+    expect(enriched[0]).not.toHaveProperty("tierLabel");
+    expect(enriched[1]).toMatchObject({ productName: "Bread", fulfilledBatchId: null, deliveryStatus: null });
     expect(enriched[2].deliveryStatus).toBe("delivered");
   });
 

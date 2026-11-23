@@ -29,6 +29,10 @@ ALTER TABLE "production_batch_outputs" ALTER COLUMN "tier_id" DROP NOT NULL;--> 
 ALTER TABLE "production_batch_outputs" ADD COLUMN "product_id" integer;--> statement-breakpoint
 ALTER TABLE "production_batch_outputs" ADD COLUMN "price_rwf_snapshot" numeric(12, 2);--> statement-breakpoint
 ALTER TABLE "production_batches" ADD COLUMN "expected_sale_rwf" numeric(14, 2);--> statement-breakpoint
+ALTER TABLE "production_requests" ALTER COLUMN "tier_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "shop_transfers" ALTER COLUMN "tier_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "shop_stock" ALTER COLUMN "tier_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "sales" ALTER COLUMN "tier_id" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "products" ADD COLUMN "price_rwf" numeric(12, 2);--> statement-breakpoint
 ALTER TABLE "sales" ADD COLUMN "product_id" integer;--> statement-breakpoint
 ALTER TABLE "shop_transfers" ADD COLUMN "product_id" integer;--> statement-breakpoint

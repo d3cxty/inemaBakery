@@ -40,7 +40,7 @@ export class InsufficientStockError extends Error {
   constructor(public shortfalls: Shortfall[]) { super("Insufficient stock"); }
 }
 
-export type TransferInfo = { id: number; tierId: number; unitsSent: number; status: "pending" | "confirmed"; confirmedAt: string | Date | null };
+export type TransferInfo = { id: number; productId: number | null; tierId: number | null; unitsSent: number; status: "pending" | "confirmed"; confirmedAt: string | Date | null };
 
 function validation(message: string, status = 400) {
   return Object.assign(new Error(message), { code: "VALIDATION_ERROR", status });
@@ -74,7 +74,7 @@ export function attachDeliveryInfo<T extends { id: number }>(batches: T[], trans
     return {
       ...batch,
       deliveryStatus: deriveDeliveryStatus(rows.map((transfer) => transfer.status)) as DeliveryStatus,
-      transfers: rows.map((row) => ({ id: row.id, tierId: row.tierId, unitsSent: row.unitsSent, confirmedAt: row.confirmedAt }))
+      transfers: rows.map((row) => ({ id: row.id, productId: row.productId, unitsSent: row.unitsSent, confirmedAt: row.confirmedAt }))
     };
   });
 }

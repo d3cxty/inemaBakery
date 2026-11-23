@@ -1,7 +1,7 @@
 import { deriveDeliveryStatus, type DeliveryStatus } from "@inema/domain";
 import { eq, inArray } from "drizzle-orm";
 import type { createDb } from "../db/client.js";
-import { auditLog, productTiers, products, productionRequests, shopTransfers } from "../db/schema.js";
+import { auditLog, products, productionRequests, shopTransfers } from "../db/schema.js";
 import type { Role } from "./auth.js";
 
 type Db = ReturnType<typeof createDb>["db"];
@@ -11,7 +11,6 @@ export type RequestViewer = { userId: number; role: Role };
 export type ProductionRequestStatus = "pending" | "in_progress" | "fulfilled" | "cancelled";
 export type CreateProductionRequestInput = {
   productId: number;
-  tierId: number;
   quantity: number;
   notes?: string | null;
   actorUserId: number;
@@ -26,16 +25,14 @@ export function canViewProductionRequest(row: Pick<RequestRow, "requestedByUserI
   return viewer.role !== "alimentation" || row.requestedByUserId === viewer.userId;
 }
 
-export function attachRequestInfo<T extends Pick<RequestRow, "id" | "productId" | "tierId" | "fulfilledByBatchId">>(
+export function attachRequestInfo<T extends Pick<RequestRow, "id" | "productId" | "fulfilledByBatchId">>(
   rows: T[],
   lookup: {
     products: Array<{ id: number; name: string }>;
-    tiers: Array<{ id: number; label: string }>;
     transfers: Array<{ batchId: number; status: TransferState }>;
   }
 ) {
   const productNames = new Map(lookup.products.map((product) => [product.id, product.name]));
-  const tierLabels = new Map(lookup.tiers.map((tier) => [tier.id, tier.label]));
   const transfersByBatch = new Map<number, TransferState[]>();
   for (const transfer of lookup.transfers) {
     const states = transfersByBatch.get(transfer.batchId) ?? [];
@@ -51,7 +48,6 @@ export function attachRequestInfo<T extends Pick<RequestRow, "id" | "productId" 
     return {
       ...row,
       productName: productNames.get(row.productId) ?? null,
-      tierLabel: tierLabels.get(row.tierId) ?? null,
       fulfilledBatchId: batchId,
       deliveryStatus
     };
@@ -60,20 +56,16 @@ export function attachRequestInfo<T extends Pick<RequestRow, "id" | "productId" 
 
 async function enrichRequests(db: Db, rows: RequestRow[]) {
   const productIds = [...new Set(rows.map((row) => row.productId))];
-  const tierIds = [...new Set(rows.map((row) => row.tierId))];
   const batchIds = [...new Set(rows.map((row) => row.fulfilledByBatchId).filter((id): id is number => id !== null))];
-  const [productRows, tierRows, transferRows] = await Promise.all([
+  const [productRows, transferRows] = await Promise.all([
     productIds.length
       ? db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds))
       : Promise.resolve([] as Array<{ id: number; name: string }>),
-    tierIds.length
-      ? db.select({ id: productTiers.id, label: productTiers.label }).from(productTiers).where(inArray(productTiers.id, tierIds))
-      : Promise.resolve([] as Array<{ id: number; label: string }>),
     batchIds.length
       ? db.select({ batchId: shopTransfers.batchId, status: shopTransfers.status }).from(shopTransfers).where(inArray(shopTransfers.batchId, batchIds))
       : Promise.resolve([] as Array<{ batchId: number; status: TransferState }>)
   ]);
-  return attachRequestInfo(rows, { products: productRows, tiers: tierRows, transfers: transferRows });
+  return attachRequestInfo(rows, { products: productRows, transfers: transferRows });
 }
 
 export async function listProductionRequests(db: Db, actorUserId: number, role: Role) {
@@ -97,7 +89,7 @@ export async function createProductionRequest(db: Db, input: CreateProductionReq
   return db.transaction(async (tx) => {
     const [created] = await tx.insert(productionRequests).values({
       productId: input.productId,
-      tierId: input.tierId,
+      tierId: null,
       quantity: input.quantity,
       notes: input.notes ?? null,
       status: "pending",

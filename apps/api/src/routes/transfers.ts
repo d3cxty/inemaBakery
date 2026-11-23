@@ -1,3 +1,4 @@
+import { shopTransferWriteSchema } from "@inema/domain";
 import { Router } from "express";
 import { z } from "zod";
 import type { createDb } from "../db/client.js";
@@ -7,12 +8,7 @@ import { confirmShopTransfer, createShopTransfer, getShopTransfer, listShopTrans
 
 const empty = z.object({});
 const createSchema = z.object({
-  body: z.object({
-    batchId: z.number().int().positive(),
-    productionRequestId: z.number().int().positive().nullable().optional(),
-    tierId: z.number().int().positive(),
-    unitsSent: z.number().int().positive()
-  }),
+  body: shopTransferWriteSchema,
   params: empty,
   query: empty
 });

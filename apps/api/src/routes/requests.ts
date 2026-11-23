@@ -1,3 +1,4 @@
+import { productionRequestWriteSchema } from "@inema/domain";
 import { Router } from "express";
 import { z } from "zod";
 import type { createDb } from "../db/client.js";
@@ -7,12 +8,7 @@ import { createProductionRequest, getProductionRequest, listProductionRequests, 
 
 const empty = z.object({});
 const createSchema = z.object({
-  body: z.object({
-    productId: z.number().int().positive(),
-    tierId: z.number().int().positive(),
-    quantity: z.number().int().positive(),
-    notes: z.string().max(500).nullable().optional()
-  }),
+  body: productionRequestWriteSchema,
   params: empty,
   query: empty
 });
