@@ -19,6 +19,20 @@ export const productWriteFields = z.object({
     note: z.string().max(200).optional()
   })).optional()
 });
+export const batchTemplateWriteSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  overheadCostRwf: decimalString.optional(),
+  lines: z.array(z.object({
+    ingredientId: z.number().int().positive(),
+    qtyBase: decimalString,
+    note: z.string().max(200).optional()
+  })),
+  outputs: z.array(z.object({
+    productId: z.number().int().positive(),
+    units: z.number().int().positive()
+  })).min(1)
+});
+
 export const productCreateSchema = productWriteFields;
 export const productUpdateSchema = productWriteFields.partial()
   .refine((body) => Object.keys(body).length > 0, { message: "At least one product field is required" });

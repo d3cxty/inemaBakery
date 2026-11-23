@@ -12,6 +12,7 @@ import { createDb } from "./db/client.js";
 import { ingredientsRouter } from "./routes/ingredients.js";
 import { recipesRouter } from "./routes/recipes.js";
 import { productsRouter } from "./routes/products.js";
+import { batchTemplatesRouter } from "./routes/batch-templates.js";
 import { adminProductsRouter } from "./routes/products-admin.js";
 import { stockRouter } from "./routes/stock.js";
 import { productionRouter } from "./routes/production.js";
@@ -69,6 +70,7 @@ export function createApp(
   app.use("/api/v1/products", productsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/prices", productsRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/recipes", recipesRouter(database?.db ?? (undefined as never)));
+  app.use("/api/v1/batch-templates", batchTemplatesRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/stock", stockRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/production", productionRouter(database?.db ?? (undefined as never)));
   app.use("/api/v1/sales", salesRouter(database?.db ?? (undefined as never)));
