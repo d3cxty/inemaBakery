@@ -57,7 +57,7 @@
   - `export function setSessionKey(id: number, role: string, active: boolean): void;`
   - `apiFetch<T>(path: string, init?: RequestInit, options?: { skipCacheRead?: boolean }): Promise<T>`
 
-- [ ] **Step 1: Write the failing tests in `apps/web/tests/api-cache.test.ts`**
+- [x] **Step 1: Write the failing tests in `apps/web/tests/api-cache.test.ts`**
 
   Cover, with named cases:
   - after `setSessionKey(7, "admin", true)`, `setCached("/products", payload)` then `getCached("/products")` returns `{ value: payload, stale: false }`;
@@ -74,25 +74,25 @@
 
   Use `vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } })))` and `vi.unstubAllGlobals()` in cleanup. Use a unique `id` per test because module identity persists across tests in a file.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-cache.test.ts`
   Expected: FAIL with missing `apps/web/src/lib/api-cache.ts` and wrong `apiFetch` arity.
 
-- [ ] **Step 3: Implement `apps/web/src/lib/api-cache.ts`**
+- [x] **Step 3: Implement `apps/web/src/lib/api-cache.ts`**
 
   Use a module-level `Map<string, { value: unknown; storedAt: number; sessionKey: string }>` keyed by full path, a module-level identity string (`null` until `setSessionKey`), a version counter, and a `Set` of listeners. `setCached` returns early while identity is unresolved. `getCached` drops mismatched or over-stale entries. `clearApiCache` clears the map, increments the version, and notifies listeners. `setSessionKey` clears on change and notifies. Export only the interfaces listed above.
 
-- [ ] **Step 4: Wire the cache into `apiFetch`**
+- [x] **Step 4: Wire the cache into `apiFetch`**
 
   Compute `const method = (init?.method ?? "GET").toUpperCase()` and `const canCacheRead = method === "GET" && isCacheablePath(path)`. Before `fetch`, return `getCached<T>(path)?.value` only when `canCacheRead && !options?.skipCacheRead`. After a successful response, set the identity when `path === "/auth/me"` and the parsed body has `{ user: { id, role, active } }`, store the parsed value when `canCacheRead`, and call `clearApiCache()` for any successful non-GET or any 401. Keep the existing offline message, error shape, and 204 behavior unchanged. Add the third `options` parameter to the signature without changing call sites.
 
-- [ ] **Step 5: Run the tests and confirm they pass**
+- [x] **Step 5: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-cache.test.ts`
   Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   `git add apps/web/src/lib/api-cache.ts apps/web/src/lib/api.ts apps/web/tests/api-cache.test.ts`
   `git commit -m "feat(web): add in-memory API read cache"`
@@ -119,7 +119,7 @@
   - `export function useApiResource<T>(path: string | null): ApiResource<T> & { reload: () => void };`
   - `export function useRole(): { role: import("../components/app-shell").PublicRole | undefined; loading: boolean };`
 
-- [ ] **Step 1: Write the failing tests in `apps/web/tests/api-resource.test.ts`**
+- [x] **Step 1: Write the failing tests in `apps/web/tests/api-resource.test.ts`**
 
   Cover:
   - `initialResourceState` with a cached value returns `data`, `refreshing: true`, `loading: false`, `error: ""`;
@@ -131,29 +131,29 @@
   - `apiErrorMessage(new Error("down"), "fallback")` returns `"down"` and `apiErrorMessage(null, "fallback")` returns `"fallback"`;
   - source inspection of `use-api-resource.ts` contains `useSyncExternalStore`, `subscribeCache`, `cacheVersion`, `getCached`, `skipCacheRead: true`, and `requestRef`.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource.test.ts`
   Expected: FAIL with missing modules.
 
-- [ ] **Step 3: Implement `apps/web/src/lib/api-resource.ts`**
+- [x] **Step 3: Implement `apps/web/src/lib/api-resource.ts`**
 
   Define the pure types and reducer above. `"start"` seeds `cached` into `data` and sets `loading: cached === null`, `refreshing: cached !== null`. `"success"` and `"failure"` ignore actions whose `requestId !== state.requestId`. `"failure"` preserves `state.data`. Keep this file free of React imports.
 
-- [ ] **Step 4: Implement `apps/web/src/lib/use-api-resource.ts`**
+- [x] **Step 4: Implement `apps/web/src/lib/use-api-resource.ts`**
 
   Use `useSyncExternalStore(subscribeCache, cacheVersion, cacheVersion)` so cache clears re-seed the reducer. Derive `cached` with `useMemo` from `path`, the cache version, and a `reloadToken`. Use `useReducer(resourceReducer, cached, (value) => initialResourceState(value))`. In an effect on `[path, version, reloadToken]`, increment `requestRef.current`, dispatch `"start"` with the current cached value, then call `apiFetch<T>(path, undefined, { skipCacheRead: true })` and dispatch `"success"`/`"failure"` only while not cancelled. Return the public `ApiResource<T>` fields plus `reload`, which increments `reloadToken`. When `path` is `null`, do not fetch and return an empty, non-loading resource.
 
-- [ ] **Step 5: Implement `apps/web/src/lib/use-role.ts`**
+- [x] **Step 5: Implement `apps/web/src/lib/use-role.ts`**
 
   Call `useApiResource<{ user: { role: PublicRole } }>("/auth/me")` and return `{ role: resource.data?.user.role, loading: resource.loading }`. Use `import type` for `PublicRole` so no component code is pulled into the lib layer.
 
-- [ ] **Step 6: Run the tests and confirm they pass**
+- [x] **Step 6: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource.test.ts`
   Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
   `git add apps/web/src/lib/api-resource.ts apps/web/src/lib/use-api-resource.ts apps/web/src/lib/use-role.ts apps/web/tests/api-resource.test.ts`
   `git commit -m "feat(web): add shared API resource state"`
@@ -177,7 +177,7 @@
   - `export function dataStateStatus<T>(state: Pick<ApiResource<T>, "data" | "error" | "loading">): DataStateStatus;`
   - `DataState<T>({ state, emptyText, emptyAction, skeleton, children }: { state: ApiResource<T> & { reload: () => void }; emptyText: string; emptyAction?: React.ReactNode; skeleton?: React.ReactNode; children: (data: T) => React.ReactNode; }): React.JSX.Element`
 
-- [ ] **Step 1: Write the failing tests in `apps/web/tests/data-state.test.ts`**
+- [x] **Step 1: Write the failing tests in `apps/web/tests/data-state.test.ts`**
 
   Cover:
   - `data` present → `"content"` even when `error` is non-empty;
@@ -189,29 +189,29 @@
   - source inspection: `products/page.tsx` contains `copy.navigation.templates`, `href="/templates"`, and `<Icon name="recipes"`;
   - source inspection: `products/page.tsx` no longer contains `copy.templates.title`.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/data-state.test.ts`
   Expected: FAIL with missing `data-state.ts` and missing copy keys.
 
-- [ ] **Step 3: Implement the pure helper and copy strings**
+- [x] **Step 3: Implement the pure helper and copy strings**
 
   Create `apps/web/src/lib/data-state.ts` with only `dataStateStatus`. In `copy.ts`, add `screens.loadingPage: "Opening page"`, `screens.updating: "Updating"`, and `screens.retry: "Retry"`. Change `ErrorState` in `ui.tsx` to use `copy.screens.retry`.
 
-- [ ] **Step 4: Implement `DataState` and `loading.tsx`**
+- [x] **Step 4: Implement `DataState` and `loading.tsx`**
 
   In `ui.tsx`, `DataState` renders `children(state.data)` with a small `Updating` status line when `refreshing` and a non-blocking `ErrorState` with `state.reload` when `error`; for `"skeleton"` it renders the supplied skeleton or `<Skeleton className="h-28" />`; for `"error"` it renders `ErrorState`; for `"empty"` it renders `EmptyState` with `emptyText` and `emptyAction`. Create `loading.tsx` as a client component with a centered skeleton block, `role="status"`, `aria-live="polite"`, and an `sr-only` `copy.screens.loadingPage` label, using only `mist`, `surface`, and existing radii.
 
-- [ ] **Step 5: Fix the Products header link**
+- [x] **Step 5: Fix the Products header link**
 
   In `products/page.tsx`, replace `copy.templates.title` with `copy.navigation.templates` and add `<Icon name="recipes" size={16} />` inside the `Link`, keeping `href="/templates"` and `min-h-12`.
 
-- [ ] **Step 6: Run the tests and confirm they pass**
+- [x] **Step 6: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/data-state.test.ts`
   Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
   `git add apps/web/src/app/loading.tsx apps/web/src/lib/data-state.ts apps/web/src/components/ui.tsx apps/web/src/lib/copy.ts apps/web/src/app/products/page.tsx apps/web/tests/data-state.test.ts`
   `git commit -m "feat(web): add visible loading and data states"`
@@ -232,7 +232,7 @@
   - `export type NavigationClick = { currentPathname: string; href: string; target?: string | null; download?: string | null; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean };`
   - `export function shouldShowProgress(click: NavigationClick): boolean;`
 
-- [ ] **Step 1: Write the failing tests in `apps/web/tests/navigation-progress.test.ts`**
+- [x] **Step 1: Write the failing tests in `apps/web/tests/navigation-progress.test.ts`**
 
   Cover:
   - plain same-origin different path with button 0 and no modifiers → `true`;
@@ -241,25 +241,25 @@
   - `target="_blank"`, any `download` value, `href="#section"`, hash-only same-path, same path and search, empty href, external URL → `false`;
   - source inspection: `app-shell.tsx` contains `addEventListener("click"`, capture flag `true`, `setNavigating`, `usePathname`, an 8000ms timeout, and `role="progressbar"`.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/navigation-progress.test.ts`
   Expected: FAIL with missing helper and copy key.
 
-- [ ] **Step 3: Implement the helper**
+- [x] **Step 3: Implement the helper**
 
   In `navigation-progress.ts`, use `new URL(href, "http://local")` to compare origin and pathname/search/hash. Treat missing `href` as false. Treat `download !== null && download !== undefined` as a download. Do not use DOM globals in this file.
 
-- [ ] **Step 4: Wire the progress bar into AppShell**
+- [x] **Step 4: Wire the progress bar into AppShell**
 
   Add `copy.screens.navigating: "Opening page"`. In `AppShell`, add `navigating` state and a `useRef` timeout. Attach a capture-phase document click listener that finds the closest anchor via `event.target instanceof Element`, reads `href`, `target`, and `download`, calls `shouldShowProgress` with the current pathname, then shows progress and arms an 8000ms safety timeout. Clear progress and timeout on `pathname` change and on unmount. Render a fixed 1px `leaf-soft` top bar with a `leaf` fill and `role="progressbar"` `aria-label={copy.screens.navigating}` while active. Do not change role navigation or the bottom nav.
 
-- [ ] **Step 5: Run the tests and confirm they pass**
+- [x] **Step 5: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/navigation-progress.test.ts`
   Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   `git add apps/web/src/lib/navigation-progress.ts apps/web/src/components/app-shell.tsx apps/web/src/lib/copy.ts apps/web/tests/navigation-progress.test.ts`
   `git commit -m "feat(web): show route navigation progress"`
@@ -276,25 +276,25 @@
 - Consumes: existing `/sw.js` registration in `providers.tsx`.
 - Produces: no new TypeScript APIs; service worker cache name `inema-app-shell-v2`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
   In `task14.test.ts`, replace `expect(worker).not.toContain("/api/")` with assertions that the worker contains `inema-app-shell-v2`, `startsWith("/api/")`, `startsWith("/_next/static/")`, `startsWith("/brand/")`, `caches.match(request)`, `cache.put(request`, and `/favicon.ico` inside `APP_SHELL`. Keep the existing manifest, icon, registration, `cache.addAll`, and `fetch(request)` assertions.
 
-- [ ] **Step 2: Run the test and confirm it fails**
+- [x] **Step 2: Run the test and confirm it fails**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/task14.test.ts`
   Expected: FAIL on the new worker assertions.
 
-- [ ] **Step 3: Update the service worker**
+- [x] **Step 3: Update the service worker**
 
   Bump `CACHE_NAME` to `inema-app-shell-v2`, add `/favicon.ico` to `APP_SHELL`, and delete every old `inema-app-shell-*` cache on activate. In `fetch`, return early for non-GET, cross-origin, and `url.pathname.startsWith("/api/")` requests. Keep navigations network-first with cached `/` fallback. For same-origin paths starting with `/_next/static/` or `/brand/`, or matching `/favicon.ico` or `/manifest.webmanifest`, use cache-first with `event.waitUntil` background revalidation. Never call `cache.put` for navigations or API responses. Keep production-only registration unchanged.
 
-- [ ] **Step 4: Run the test and confirm it passes**
+- [x] **Step 4: Run the test and confirm it passes**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/task14.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
   `git add apps/web/public/sw.js apps/web/tests/task14.test.ts`
   `git commit -m "feat(web): cache static PWA assets only"`
@@ -319,30 +319,30 @@
 - Consumes: `useApiResource`, `useRole`, `DataState`, `dataStateStatus` from Tasks 2–3.
 - Produces: no new exported APIs; each screen renders one `DataState` per primary resource.
 
-- [ ] **Step 1: Write the failing source tests**
+- [x] **Step 1: Write the failing source tests**
 
   `apps/web/tests/api-resource-admin.test.ts` asserts, for every file in the list above that currently loads GET data, that the source contains `useApiResource` and `DataState`, and no longer contains a `useEffect` that calls `load()` for its primary data. Assert exact endpoint strings are retained: `/products`, `/batch-templates`, `/ingredients`, `/stock/movements?ingredientId=`, `/users`, `/audit`, `/reports/settings`. Assert role-gated files contain `useRole`.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource-admin.test.ts`
   Expected: FAIL on all migrated files.
 
-- [ ] **Step 3: Migrate the screens**
+- [x] **Step 3: Migrate the screens**
 
   For each screen, replace the primary `useState`/`useEffect` GET load with `useApiResource<T>(path)`, replace `role` state fetches with `useRole()`, render the primary region through `DataState` with the existing copy and empty-action link, and use `state.reload` for Retry. Keep existing filters, sheets, mutations, role gates, and per-row detail `apiFetch` calls. While `useRole().loading` is true, render the existing skeleton. For role-dependent paths, pass `null` until the role is known. Do not change endpoints or payload shapes.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource-admin.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Run the full gate**
+- [x] **Step 5: Run the full gate**
 
   Run: `pnpm lint && pnpm typecheck && pnpm test`
   Expected: all three pass with no new skips. Fix unused imports and strict-type errors introduced by the migration.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   `git add apps/web/src/app apps/web/tests/api-resource-admin.test.ts`
   `git commit -m "feat(web): use shared resource state on admin screens"`
@@ -362,30 +362,30 @@
 - Consumes: same as Task 6.
 - Produces: no new exported APIs.
 
-- [ ] **Step 1: Write the failing source tests**
+- [x] **Step 1: Write the failing source tests**
 
   Assert `useApiResource`, `DataState`, and `useRole` appear in the three production screens; `/recipes/[id]` needs `useApiResource` and `DataState` but not `useRole`. Assert endpoint strings `/production`, `/batch-templates`, `/products`, `/ingredients`, `/production-requests`, and `/recipes/${params.id}/cost` remain. Assert no primary GET still uses a `useEffect` that calls `load()`.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource-production.test.ts`
   Expected: FAIL.
 
-- [ ] **Step 3: Migrate the screens**
+- [x] **Step 3: Migrate the screens**
 
   Apply the Task 6 migration rules. Keep the four batch modes, preview POST, low-stock warning, send-to-shop role gate, date edit, guarded delete, and admin-only profit rendering exactly as they are. Batch templates and previous-batch lists become cached reads; preview and save remain POSTs that clear the cache centrally.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource-production.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Run the full gate**
+- [x] **Step 5: Run the full gate**
 
   Run: `pnpm lint && pnpm typecheck && pnpm test`
   Expected: all three pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   `git add apps/web/src/app/production apps/web/src/app/recipes apps/web/tests/api-resource-production.test.ts`
   `git commit -m "feat(web): use shared resource state on production screens"`
@@ -407,30 +407,30 @@
 - Consumes: same as Task 6.
 - Produces: no new exported APIs.
 
-- [ ] **Step 1: Write the failing source tests**
+- [x] **Step 1: Write the failing source tests**
 
   Assert all six files contain `useApiResource` and `DataState`; the five role-aware files contain `useRole`. Assert endpoint strings `/reports/dashboard/today`, `/shop/sales?date=`, `/shop/reconcile/`, `/shop/balance/`, `/production-requests`, `/shop-transfers`, and `/reports/summary?from=` remain where used. Assert no primary GET still uses a `useEffect` that calls `load()`.
 
-- [ ] **Step 2: Run the tests and confirm they fail**
+- [x] **Step 2: Run the tests and confirm they fail**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource-shop.test.ts`
   Expected: FAIL.
 
-- [ ] **Step 3: Migrate the screens**
+- [x] **Step 3: Migrate the screens**
 
   Apply the Task 6 migration rules. Keep admin-only profit, role-specific Home actions, transfer-never-revenue copy, missing-price handling, and per-product balance lookups unchanged. `/reports*` reads remain uncached by design but still use the shared state model and `DataState`.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
   Run: `pnpm --filter @inema/web exec vitest run tests/api-resource-shop.test.ts`
   Expected: PASS.
 
-- [ ] **Step 5: Run the full gate**
+- [x] **Step 5: Run the full gate**
 
   Run: `pnpm lint && pnpm typecheck && pnpm test`
   Expected: all three pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
   `git add apps/web/src/app apps/web/tests/api-resource-shop.test.ts`
   `git commit -m "feat(web): use shared resource state on shop screens"`
@@ -446,24 +446,24 @@
 **Interfaces:**
 - Consumes: all prior tasks.
 
-- [ ] **Step 1: Run the complete gate from the worktree root**
+- [x] **Step 1: Run the complete gate from the worktree root**
 
   Run: `pnpm lint && pnpm typecheck && pnpm test`
   Expected: all pass; record the per-package counts in the handoff lines. Confirm no new skipped tests.
 
-- [ ] **Step 2: Smoke-check the running app**
+- [x] **Step 2: Smoke-check the running app**
 
   With API on port 4000 and web on port 3000, use the existing admin cookie at `/tmp/opencode/bakery-cookie.txt` and assert 200 for `/`, `/products`, `/templates`, `/production/new`, `/shop`, `/manifest.webmanifest`, and `/sw.js`. Confirm `/sw.js` serves the `inema-app-shell-v2` worker. If a dev server is not running, start `pnpm dev` before this check. Note that the service worker registers in production only, so owner verification of offline/static caching happens after deployment.
 
-- [ ] **Step 3: Append handoff records**
+- [x] **Step 3: Append handoff records**
 
   Add exactly one line to `STATUS.md` and one line to the Progress log in `docs/AGENT_COORDINATION.md` in the established format. State what changed, the gate result, the smoke result, that no schema/API/auth changes were made, and that real-device 360px PWA/loader confirmation remains owner-owned.
 
-- [ ] **Step 4: Commit the handoff**
+- [x] **Step 4: Commit the handoff**
 
   `git add STATUS.md docs/AGENT_COORDINATION.md`
   `git commit -m "chore(release): record stable v1 handoff"`
 
-- [ ] **Step 5: Fast-forward the main checkout without touching local work**
+- [x] **Step 5: Fast-forward the main checkout without touching local work**
 
   In `/home/hirwapie/Desktop/Dev Work/Bakery`, verify `git status --short` still shows only the known uncommitted `apps/api/src/db/seed.ts`, `apps/web/tsconfig.tsbuildinfo`, and untracked `apps/api/vitest.config.ts`; then run `git merge --ff-only <worktree-head>`. Do not discard, stash, or overwrite those local files. Do not push, create a branch, or remove the worktree.
