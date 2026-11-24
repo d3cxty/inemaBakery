@@ -151,7 +151,7 @@ export default function UsersPage() {
     <section>
       <PageHeader title={copy.screens.users} />
       <div className="grid gap-3 p-4 md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         {notice ? <Toast message={notice} onDismiss={() => setNotice("")} /> : null}
         <DataState state={usersResource} emptyText={copy.screens.noUsers} skeleton={<Skeleton className="h-24" />}>
           {(rows) => rows.map((row) => (

@@ -8,3 +8,7 @@ export function dataStateStatus<T>(state: Pick<ApiResource<T>, "data" | "error" 
   if (state.error) return "error";
   return "empty";
 }
+
+export function hasRefreshError<T>(state: Pick<ApiResource<T>, "data" | "error">): boolean {
+  return state.data !== null && state.error !== "";
+}

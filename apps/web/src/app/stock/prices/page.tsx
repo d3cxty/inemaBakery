@@ -71,7 +71,7 @@ export default function PricesPage() {
       <div className="grid gap-4 p-4 md:p-6">
         <SearchField value={search} onChange={setSearch} />
         <FilterChips options={["All", "Missing"]} value={filter} onChange={setFilter} />
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         <DataState state={rows} emptyText="No prices need cleaning." skeleton={<Skeleton className="h-24" />}>
           {(priceRows) => (
             <div className="grid gap-2">

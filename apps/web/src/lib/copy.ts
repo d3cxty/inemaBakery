@@ -281,6 +281,7 @@ export const copy = {
     navigating: "Opening page",
     updating: "Updating",
     retry: "Retry",
+    dismiss: "Dismiss",
     askOwner: "Ask the owner for access",
     unsavedSales: "Failed save kept the entered values.",
     inactive: "Inactive",

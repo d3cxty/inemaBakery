@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dataStateStatus } from "../src/lib/data-state";
+import { dataStateStatus, hasRefreshError } from "../src/lib/data-state";
 
 const source = (path: string) => readFileSync(resolve(__dirname, "..", path), "utf8");
 
@@ -20,6 +20,18 @@ describe("shared data states", () => {
 
   it("shows empty once a successful load has no data", () => {
     expect(dataStateStatus({ data: [], error: "", loading: false })).toBe("empty");
+  });
+
+  it("keeps a refresh error banner when a cached empty list fails to refresh", () => {
+    expect(hasRefreshError({ data: [], error: "offline", loading: false })).toBe(true);
+  });
+
+  it("does not show a refresh banner before the first result fails", () => {
+    expect(hasRefreshError({ data: null, error: "offline", loading: false })).toBe(false);
+  });
+
+  it("does not show a refresh banner when the refresh succeeds", () => {
+    expect(hasRefreshError({ data: [], error: "", loading: false })).toBe(false);
   });
 
   it("provides a route-level loader", () => {

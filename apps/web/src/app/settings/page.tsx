@@ -27,7 +27,7 @@ export default function SettingsPage() {
     <section>
       <PageHeader title={copy.screens.settings} />
       <div className="grid gap-4 p-4 md:max-w-2xl md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         <DataState state={settings} emptyText={copy.screens.settings} skeleton={<Skeleton className="h-24" />}>
           {() => (
             <>

@@ -196,7 +196,7 @@ export default function TemplatesPage() {
       <div className="grid gap-3 p-4 md:p-6">
         {roleLoading ? <Skeleton className="h-28" /> : null}
         {role !== undefined && !isAdmin ? <p className="text-sm text-ink-muted">{copy.screens.askOwner}</p> : null}
-        {isAdmin && error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {isAdmin && error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         {isAdmin ? (
           <DataState
             state={templatesResource}

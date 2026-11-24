@@ -24,7 +24,7 @@ type ProductDetail = {
 type Ingredient = { id: number; name: string };
 
 export default function ProductsPage() {
-  const { role } = useRole();
+  const { role, loading: roleLoading, error: roleError, reload: reloadRole } = useRole();
   const isAdmin = role === "admin";
   const productsResource = useApiResource<Product[]>(isAdmin ? "/products" : null);
   const ingredientsResource = useApiResource<Ingredient[]>(isAdmin ? "/ingredients" : null);
@@ -109,39 +109,44 @@ export default function ProductsPage() {
         ) : undefined}
       />
       <div className="grid gap-3 p-4 md:p-6">
-        {!isAdmin ? <p className="text-sm text-ink-muted">{copy.screens.askOwner}</p> : null}
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
-        <DataState
-          state={productsResource}
-          emptyText={copy.products.noProducts}
-          emptyAction={isAdmin ? <Link href="/products/new" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface">{copy.products.add}</Link> : undefined}
-          skeleton={<Skeleton className="h-28" />}
-        >
-          {(rows) => rows.map((product) => {
-            const writable = isAdmin && product.id > 0;
-            return (
-              <article key={product.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Icon name="product" className="text-leaf" />
-                    <span className="min-w-0 break-words font-medium">{product.name}</span>
-                    {product.active === false ? <StatusBadge status="pending" label={copy.screens.inactive} /> : null}
-                  </div>
-                  {writable ? (
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" className="min-h-12 rounded-xl border border-mist px-3" onClick={() => void openEdit(product)}>{copy.form.rename}</button>
-                      <button type="button" className="flex min-h-12 items-center gap-1 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.products.delete} ${product.name}`} onClick={() => { setDeleting(product); setError(""); deleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
+        {roleError ? <ErrorState message={roleError} onRetry={reloadRole} /> : null}
+        {roleLoading ? <Skeleton className="h-28" /> : null}
+        {!roleLoading && !roleError && role === undefined ? <p className="text-sm text-ink-muted">{copy.screens.retryLoad}</p> : null}
+        {!roleLoading && !roleError && role !== undefined && !isAdmin ? <p className="text-sm text-ink-muted">{copy.screens.askOwner}</p> : null}
+        {error ? <ErrorState message={error} actionLabel={copy.screens.dismiss} onRetry={() => setError("")} /> : null}
+        {isAdmin ? (
+          <DataState
+            state={productsResource}
+            emptyText={copy.products.noProducts}
+            emptyAction={<Link href="/products/new" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface">{copy.products.add}</Link>}
+            skeleton={<Skeleton className="h-28" />}
+          >
+            {(rows) => rows.map((product) => {
+              const writable = isAdmin && product.id > 0;
+              return (
+                <article key={product.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Icon name="product" className="text-leaf" />
+                      <span className="min-w-0 break-words font-medium">{product.name}</span>
+                      {product.active === false ? <StatusBadge status="pending" label={copy.screens.inactive} /> : null}
                     </div>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
-                  <span className="font-tabular text-ink">{formatProductPrice(product.priceRwf)}</span>
-                  <span>{counts[product.id] ?? 0} {copy.products.ingredientCount}</span>
-                </div>
-              </article>
-            );
-          })}
-        </DataState>
+                    {writable ? (
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className="min-h-12 rounded-xl border border-mist px-3" onClick={() => void openEdit(product)}>{copy.form.rename}</button>
+                        <button type="button" className="flex min-h-12 items-center gap-1 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.products.delete} ${product.name}`} onClick={() => { setDeleting(product); setError(""); deleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
+                    <span className="font-tabular text-ink">{formatProductPrice(product.priceRwf)}</span>
+                    <span>{counts[product.id] ?? 0} {copy.products.ingredientCount}</span>
+                  </div>
+                </article>
+              );
+            })}
+          </DataState>
+        ) : null}
       </div>
       <BottomSheet open={editSheet.open} title={copy.products.edit} onClose={editSheet.onClose}>
         {editing ? (

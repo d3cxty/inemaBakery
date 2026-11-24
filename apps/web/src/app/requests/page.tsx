@@ -145,7 +145,7 @@ export default function RequestsPage() {
         ) : undefined}
       />
       <div className="grid gap-3 p-4 md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         <DataState state={state} emptyText={copy.screens.noRequests} skeleton={<Skeleton className="h-24" />}>
           {({ rows }) => rows.length === 0 ? (
             <EmptyState

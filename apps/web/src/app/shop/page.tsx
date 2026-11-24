@@ -132,7 +132,7 @@ export default function ShopPage() {
       <PageHeader title={copy.navigation.shop} />
       <div className="grid gap-4 p-4 md:p-6">
         {roleError ? <ErrorState message={roleError} onRetry={reloadRole} /> : null}
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         {roleLoading ? <Skeleton className="h-20" /> : (
           <nav className="flex flex-wrap gap-2" aria-label={copy.navigation.shop}>
             {sections.map((section) => <Link key={section.href} href={section.href} className="flex min-h-12 items-center rounded-xl border border-mist bg-surface px-4 text-sm text-ink">{section.label}</Link>)}

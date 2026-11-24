@@ -42,7 +42,7 @@ export default function TransfersPage() {
       <div className="grid gap-3 p-4 md:p-6">
         <p className="rounded-xl border border-mist bg-surface p-3 text-sm text-ink-muted">{copy.screens.transferNoRevenue}</p>
         {roleError ? <ErrorState message={roleError} onRetry={reloadRole} /> : null}
-        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} actionLabel={copy.screens.dismiss} /> : null}
         {roleLoading ? <Skeleton className="h-24" /> : (
           <DataState state={transfers} emptyText={copy.screens.noTransfers} skeleton={<Skeleton className="h-24" />}>
             {(rows) => rows.length === 0 ? <EmptyState icon="product" message={copy.screens.noTransfers} /> : rows.map((row) => (
