@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BottomSheet } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { apiFetch } from "../lib/api";
 import { copy } from "../lib/copy";
+import { shouldShowProgress } from "../lib/navigation-progress";
 
 export type PublicRole = "admin" | "worker" | "alimentation";
 export type NavigationItem = { href: string; label: string; icon: IconName };
@@ -100,6 +101,42 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
   const pathname = usePathname();
   const [role, setRole] = useState<PublicRole | undefined>();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [navigating, setNavigating] = useState(false);
+  const navigationTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (pathname === "/login" || pathname.startsWith("/dev")) return;
+    const handleClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const anchor = event.target.closest("a");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      const show = shouldShowProgress({
+        currentPathname: pathname,
+        href: anchor.getAttribute("href") ?? "",
+        target: anchor.target,
+        download: anchor.getAttribute("download"),
+        button: event.button,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+      });
+      if (!show) return;
+      setNavigating(true);
+      if (navigationTimeout.current !== null) clearTimeout(navigationTimeout.current);
+      navigationTimeout.current = setTimeout(() => {
+        setNavigating(false);
+        navigationTimeout.current = null;
+      }, 8000);
+    };
+    document.addEventListener("click", handleClick, true);
+    return () => {
+      document.removeEventListener("click", handleClick, true);
+      if (navigationTimeout.current !== null) clearTimeout(navigationTimeout.current);
+      navigationTimeout.current = null;
+      setNavigating(false);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (pathname === "/login" || pathname.startsWith("/dev")) return;
@@ -114,6 +151,11 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
 
   return (
     <div className="min-h-screen bg-flour">
+      {navigating ? (
+        <div className="fixed inset-x-0 top-0 z-50 h-px bg-leaf-soft" role="progressbar" aria-label={copy.screens.navigating} aria-valuetext={copy.screens.navigating}>
+          <div className="h-full w-2/3 bg-leaf" />
+        </div>
+      ) : null}
       <aside className="fixed inset-y-0 left-0 hidden border-r border-mist bg-surface p-3 md:block md:w-52">
         <Link href="/" className="mb-4 flex min-h-12 items-center gap-2 px-2 font-heading text-base font-semibold text-leaf" aria-label={copy.appName}>
           <span className="rounded-xl bg-leaf p-2 text-surface"><Icon name="ingredient" size={22} /></span>

@@ -278,6 +278,7 @@ export const copy = {
     zeroRevenue: "N/A",
     retryLoad: "The data could not load. Check the connection and retry.",
     loadingPage: "Opening page",
+    navigating: "Opening page",
     updating: "Updating",
     retry: "Retry",
     askOwner: "Ask the owner for access",
