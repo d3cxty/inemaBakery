@@ -1,14 +1,16 @@
 "use client";
 
 import type { BaseUnit, PurchaseUnitType } from "@inema/domain";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import Decimal from "decimal.js";
-import { PageHeader, StickyActionBar, type PublicRole } from "../../../components/app-shell";
+import { PageHeader, StickyActionBar } from "../../../components/app-shell";
 import { Icon, type IconName } from "../../../components/icons";
 import { IngredientForm } from "../../../components/ingredient-form";
-import { BottomSheet, EmptyState, ErrorState, InputRow, Skeleton, StatusBadge, Toast, useDisclosure } from "../../../components/ui";
+import { BottomSheet, DataState, ErrorState, InputRow, Skeleton, StatusBadge, Toast, useDisclosure } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
+import { useApiResource } from "../../../lib/use-api-resource";
+import { useRole } from "../../../lib/use-role";
 import { copy } from "../../../lib/copy";
 import { formatKigaliDate, formatMoney, formatQuantity, formatUnitCost } from "../../../lib/format";
 import { ingredientFormPreview, toIngredientFormValues, type IngredientFormValues } from "../../../lib/ingredient-form";
@@ -41,9 +43,9 @@ const actionIcons: Record<StockAction, IconName> = {
 export default function StockDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const [row, setRow] = useState<Ingredient | null>(null);
-  const [role, setRole] = useState<PublicRole | null>(null);
-  const [movements, setMovements] = useState<Movement[] | null>(null);
+  const { role } = useRole();
+  const ingredient = useApiResource<Ingredient>(`/ingredients/${id}`);
+  const movements = useApiResource<Movement[]>(`/stock/movements?ingredientId=${id}`);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
@@ -53,19 +55,14 @@ export default function StockDetailPage() {
   const [unitPrice, setUnitPrice] = useState("");
   const [reason, setReason] = useState("");
 
-  const load = useCallback(async () => {
-    const [auth, ingredient, history] = await Promise.all([
-      apiFetch<{ user: { role: PublicRole } }>("/auth/me"),
-      apiFetch<Ingredient>(`/ingredients/${id}`),
-      apiFetch<Movement[]>(`/stock/movements?ingredientId=${id}`)
-    ]);
-    setRole(auth.user.role);
-    setRow(ingredient);
-    setMovements(history);
-    setError("");
-  }, [id]);
+  const row = ingredient.data;
+  const isAdmin = role === "admin";
+  const rowPreview = row === null ? null : ingredientFormPreview(toIngredientFormValues(row));
 
-  useEffect(() => { void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad)); }, [load]);
+  const reload = () => {
+    ingredient.reload();
+    movements.reload();
+  };
 
   const openSheet = (next: StockAction) => {
     setAction(next);
@@ -77,10 +74,10 @@ export default function StockDetailPage() {
   };
 
   const saveIngredient = async (values: IngredientFormValues) => {
-    const updated = await apiFetch<Ingredient>(`/ingredients/${id}`, { method: "PATCH", body: JSON.stringify(values) });
-    setRow(updated);
+    await apiFetch<Ingredient>(`/ingredients/${id}`, { method: "PATCH", body: JSON.stringify(values) });
     setToast(copy.form.ingredientSaved);
     sheet.onClose();
+    ingredient.reload();
   };
 
   const submit = async () => {
@@ -99,7 +96,7 @@ export default function StockDetailPage() {
             ? { ingredientId: id, newQtyBase: qty, reason: reason || copy.form.stockTakeReason }
             : { ingredientId: id, qtyBase: qty, reason: reason || copy.form.stockTakeReason })
       });
-      await load();
+      reload();
       setToast(copy.form.stockSaved);
       sheet.onClose();
     } catch (cause) {
@@ -109,23 +106,23 @@ export default function StockDetailPage() {
     }
   };
 
-  const isAdmin = role === "admin";
-  const rowPreview = row === null ? null : ingredientFormPreview(toIngredientFormValues(row));
   return (
     <section>
       <PageHeader title={row?.name ?? copy.form.ingredientFallback} back="/stock" />
       <div className="grid gap-4 p-4 md:max-w-2xl md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => { setError(""); void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad)); }} /> : null}
-        {row === null ? <Skeleton className="h-32" /> : (
-          <div className="rounded-xl border border-mist bg-surface p-4">
-            <div className="flex items-center justify-between gap-3">
-              <StatusBadge status={new Decimal(row.currentStock).isNegative() ? "low" : "ok"} label={new Decimal(row.currentStock).isNegative() ? copy.form.statusLabels.negative : copy.form.statusLabels.ok} />
-              <span className="font-heading text-2xl">{formatQuantity(row.currentStock, row.baseUnit)}</span>
+        {error ? <ErrorState message={error} onRetry={() => { setError(""); reload(); }} /> : null}
+        <DataState state={ingredient} emptyText={copy.form.ingredientFallback} skeleton={<Skeleton className="h-32" />}>
+          {(current) => (
+            <div className="rounded-xl border border-mist bg-surface p-4">
+              <div className="flex items-center justify-between gap-3">
+                <StatusBadge status={new Decimal(current.currentStock).isNegative() ? "low" : "ok"} label={new Decimal(current.currentStock).isNegative() ? copy.form.statusLabels.negative : copy.form.statusLabels.ok} />
+                <span className="font-heading text-2xl">{formatQuantity(current.currentStock, current.baseUnit)}</span>
+              </div>
+              {isAdmin ? <p className="mt-3 text-sm text-ink-muted">{copy.form.unitCostLabel} {formatUnitCost(current.unitCostRwf ?? null)}</p> : null}
+              <p className="mt-1 text-sm text-ink-muted font-tabular">{rowPreview?.conversion ?? ""}</p>
             </div>
-            {isAdmin ? <p className="mt-3 text-sm text-ink-muted">{copy.form.unitCostLabel} {formatUnitCost(row.unitCostRwf ?? null)}</p> : null}
-            <p className="mt-1 text-sm text-ink-muted font-tabular">{rowPreview?.conversion ?? ""}</p>
-          </div>
-        )}
+          )}
+        </DataState>
         {isAdmin && row !== null ? (
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {getStockActions(role ?? "alimentation").map((item) => (
@@ -138,28 +135,30 @@ export default function StockDetailPage() {
         ) : null}
         <section className="grid gap-2">
           <h2 className="font-heading text-lg font-semibold">{copy.form.movementHistory}</h2>
-          {movements === null ? <Skeleton className="h-20" /> : movements.length === 0 ? <EmptyState icon="stock" message={copy.form.noMovements} /> : (
-            <div className="grid gap-2">
-              {movements.map((movement) => (
-                <div key={movement.id} className="rounded-xl border border-mist bg-surface p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{getMovementLabel(movement.movementType)}</span>
-                    <span className="text-ink-muted">{formatKigaliDate(movement.createdAt)}</span>
+          <DataState state={movements} emptyText={copy.form.noMovements} skeleton={<Skeleton className="h-20" />}>
+            {(rows) => (
+              <div className="grid gap-2">
+                {rows.map((movement) => (
+                  <div key={movement.id} className="rounded-xl border border-mist bg-surface p-3 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{getMovementLabel(movement.movementType)}</span>
+                      <span className="text-ink-muted">{formatKigaliDate(movement.createdAt)}</span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 font-tabular">
+                      <span>{formatQuantity(movement.qtyDelta, row?.baseUnit ?? "gram")}</span>
+                      {isAdmin ? <span className="text-ink-muted">{formatUnitCost(movement.unitCostAtMoveRwf ?? null)} · {movement.totalCostRwf === null || movement.totalCostRwf === undefined ? copy.priceMissing : formatMoney(movement.totalCostRwf)}</span> : null}
+                    </div>
+                    {movement.note ? <p className="mt-1 text-ink-muted">{movement.note}</p> : null}
                   </div>
-                  <div className="mt-2 flex items-center justify-between gap-2 font-tabular">
-                    <span>{formatQuantity(movement.qtyDelta, row?.baseUnit ?? "gram")}</span>
-                    {isAdmin ? <span className="text-ink-muted">{formatUnitCost(movement.unitCostAtMoveRwf ?? null)} · {movement.totalCostRwf === null || movement.totalCostRwf === undefined ? copy.priceMissing : formatMoney(movement.totalCostRwf)}</span> : null}
-                  </div>
-                  {movement.note ? <p className="mt-1 text-ink-muted">{movement.note}</p> : null}
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </DataState>
         </section>
       </div>
       <BottomSheet open={sheet.open} title={action === null ? "" : actionTitles[action]} onClose={sheet.onClose}>
         {action === "edit" && row !== null ? (
-          <IngredientForm key={row.id} mode="edit" initial={toIngredientFormValues(row)} onSubmit={saveIngredient} submitLabel={copy.actions.save} />
+          <IngredientForm key={row.id} mode="edit" initial={toIngredientFormValues(row)} onSubmit={(values) => void saveIngredient(values)} submitLabel={copy.actions.save} />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {action === "restock" ? <>

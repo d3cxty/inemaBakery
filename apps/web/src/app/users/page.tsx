@@ -1,10 +1,11 @@
 "use client";
 
 import { phoneSchema, pinSchema } from "@inema/domain";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PageHeader, StickyActionBar } from "../../components/app-shell";
-import { BottomSheet, EmptyState, ErrorState, InputRow, Skeleton, StatusBadge, Toast, useDisclosure } from "../../components/ui";
+import { BottomSheet, DataState, ErrorState, InputRow, Skeleton, StatusBadge, Toast, useDisclosure } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
+import { useApiResource } from "../../lib/use-api-resource";
 import { copy } from "../../lib/copy";
 
 type Role = "admin" | "worker" | "alimentation";
@@ -62,8 +63,8 @@ function describeError(reason: unknown): string {
 }
 
 export default function UsersPage() {
-  const [rows, setRows] = useState<UserRow[] | null>(null);
-  const [audit, setAudit] = useState<AuditRow[] | null>(null);
+  const usersResource = useApiResource<UserRow[]>("/users");
+  const auditResource = useApiResource<AuditRow[]>("/audit");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [newPhone, setNewPhone] = useState("");
@@ -78,17 +79,6 @@ export default function UsersPage() {
   const roleSheet = useDisclosure();
   const pinSheet = useDisclosure();
   const deleteSheet = useDisclosure();
-
-  const load = async () => {
-    const [userRows, auditRows] = await Promise.all([
-      apiFetch<UserRow[]>("/users"),
-      apiFetch<AuditRow[]>("/audit")
-    ]);
-    setRows(userRows);
-    setAudit(auditRows);
-  };
-
-  useEffect(() => { void load().catch((reason: unknown) => setError(describeError(reason))); }, []);
 
   const resetForms = () => {
     createSheet.onClose();
@@ -110,9 +100,8 @@ export default function UsersPage() {
     try {
       await operation();
       resetForms();
-      setRows(null);
-      setAudit(null);
-      await load();
+      usersResource.reload();
+      auditResource.reload();
       setNotice(success);
     } catch (reason) {
       setError(describeError(reason));
@@ -162,35 +151,35 @@ export default function UsersPage() {
     <section>
       <PageHeader title={copy.screens.users} />
       <div className="grid gap-3 p-4 md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => { setError(""); void load().catch((reason: unknown) => setError(describeError(reason))); }} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
         {notice ? <Toast message={notice} onDismiss={() => setNotice("")} /> : null}
-        {rows === null ? <Skeleton className="h-24" /> :
-          rows.length === 0 ? <EmptyState icon="settings" message={copy.screens.noUsers} /> :
-            rows.map((row) => (
-              <article key={row.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{row.phone}</span>
-                  <StatusBadge status={row.active ? "ok" : "low"} label={row.active ? copy.screens.active : copy.screens.inactive} />
-                </div>
-                <p className="text-sm text-ink-muted">{roleLabel(row.role)}</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => { setEditingUser(row); setNextRole(row.role); roleSheet.onOpen(); }}>{copy.users.editRole}</button>
-                  <button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => void toggleActivation(row)}>{row.active ? copy.users.deactivate : copy.users.activate}</button>
-                  <button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => { setPinUser(row); setResetPin(""); pinSheet.onOpen(); }}>{copy.users.resetPin}</button>
-                  <button type="button" className="min-h-12 rounded-xl border border-berry px-4 text-berry" onClick={() => { setDeletingUser(row); deleteSheet.onOpen(); }}>{copy.users.deleteUser}</button>
-                </div>
-              </article>
-            ))}
+        <DataState state={usersResource} emptyText={copy.screens.noUsers} skeleton={<Skeleton className="h-24" />}>
+          {(rows) => rows.map((row) => (
+            <article key={row.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">{row.phone}</span>
+                <StatusBadge status={row.active ? "ok" : "low"} label={row.active ? copy.screens.active : copy.screens.inactive} />
+              </div>
+              <p className="text-sm text-ink-muted">{roleLabel(row.role)}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => { setEditingUser(row); setNextRole(row.role); roleSheet.onOpen(); }}>{copy.users.editRole}</button>
+                <button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => void toggleActivation(row)}>{row.active ? copy.users.deactivate : copy.users.activate}</button>
+                <button type="button" className="min-h-12 rounded-xl border border-mist px-4" onClick={() => { setPinUser(row); setResetPin(""); pinSheet.onOpen(); }}>{copy.users.resetPin}</button>
+                <button type="button" className="min-h-12 rounded-xl border border-berry px-4 text-berry" onClick={() => { setDeletingUser(row); deleteSheet.onOpen(); }}>{copy.users.deleteUser}</button>
+              </div>
+            </article>
+          ))}
+        </DataState>
         <section className="grid gap-2 rounded-xl border border-mist bg-surface p-4">
           <h2 className="font-heading text-lg">{copy.users.recentActivity}</h2>
-          {audit === null ? <Skeleton className="h-16" /> :
-            audit.length === 0 ? <p className="text-sm text-ink-muted">{copy.screens.noAudit}</p> :
-              audit.slice(0, 8).map((entry) => (
-                <div key={entry.id} className="flex flex-wrap justify-between gap-2 border-b border-mist pb-2 text-sm last:border-b-0 last:pb-0">
-                  <span>{auditActionLabel(entry.action)}</span>
-                  <span className="text-ink-muted">{formatWhen(entry.createdAt)}</span>
-                </div>
-              ))}
+          <DataState state={auditResource} emptyText={copy.screens.noAudit} skeleton={<Skeleton className="h-16" />}>
+            {(entries) => entries.slice(0, 8).map((entry) => (
+              <div key={entry.id} className="flex flex-wrap justify-between gap-2 border-b border-mist pb-2 text-sm last:border-b-0 last:pb-0">
+                <span>{auditActionLabel(entry.action)}</span>
+                <span className="text-ink-muted">{formatWhen(entry.createdAt)}</span>
+              </div>
+            ))}
+          </DataState>
         </section>
       </div>
       <StickyActionBar>

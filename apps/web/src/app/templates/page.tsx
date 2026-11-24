@@ -1,11 +1,13 @@
 "use client";
 
 import { Decimal } from "decimal.js";
-import { useEffect, useState } from "react";
-import { PageHeader, StickyActionBar, type PublicRole } from "../../components/app-shell";
+import { useState } from "react";
+import { PageHeader, StickyActionBar } from "../../components/app-shell";
 import { Icon } from "../../components/icons";
-import { BottomSheet, EmptyState, ErrorState, InputRow, Money, NameSelect, QtyStepper, Skeleton, Toast, useDisclosure } from "../../components/ui";
+import { BottomSheet, DataState, EmptyState, ErrorState, InputRow, Money, NameSelect, QtyStepper, Skeleton, Toast, useDisclosure } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
+import { useApiResource } from "../../lib/use-api-resource";
+import { useRole } from "../../lib/use-role";
 import { copy } from "../../lib/copy";
 import { toNameOptions, toProductOptions } from "../../lib/options";
 
@@ -53,10 +55,11 @@ function isPositiveInteger(value: string) {
 }
 
 export default function TemplatesPage() {
-  const [role, setRole] = useState<PublicRole | undefined>();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [templates, setTemplates] = useState<Template[] | null>(null);
+  const { role, loading: roleLoading } = useRole();
+  const isAdmin = role === "admin";
+  const templatesResource = useApiResource<Template[]>(isAdmin ? "/batch-templates" : null);
+  const productsResource = useApiResource<Product[]>(isAdmin ? "/products" : null);
+  const ingredientsResource = useApiResource<Ingredient[]>(isAdmin ? "/ingredients" : null);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [toast, setToast] = useState("");
@@ -65,30 +68,11 @@ export default function TemplatesPage() {
   const [form, setForm] = useState<TemplateFormValues>({ name: "", overheadCostRwf: "0", lines: [], outputs: [] });
   const editSheet = useDisclosure();
   const deleteSheet = useDisclosure();
+  const products = productsResource.data ?? [];
+  const ingredients = ingredientsResource.data ?? [];
   const productOptions = toProductOptions(products);
   const ingredientOptions = toNameOptions(ingredients);
   const productNames = new Map(products.map((product) => [product.id, product.name]));
-
-  const load = () => {
-    setError("");
-    return apiFetch<{ user: { role: PublicRole } }>("/auth/me").then(async (auth) => {
-      setRole(auth.user.role);
-      if (auth.user.role !== "admin") return;
-      const [templateRows, productRows, ingredientRows] = await Promise.all([
-        apiFetch<Template[]>("/batch-templates"),
-        apiFetch<Product[]>("/products"),
-        apiFetch<Ingredient[]>("/ingredients")
-      ]);
-      setTemplates(templateRows);
-      setProducts(productRows);
-      setIngredients(ingredientRows);
-    }).catch((reason: unknown) => {
-      setRole(undefined);
-      setError(reason instanceof Error ? reason.message : copy.screens.retryLoad);
-    });
-  };
-
-  useEffect(() => { void load(); }, []);
 
   const blankForm = (): TemplateFormValues => {
     const firstIngredient = ingredients[0];
@@ -182,7 +166,7 @@ export default function TemplatesPage() {
       editSheet.onClose();
       setEditing(null);
       setToast(copy.templates.saved);
-      await load();
+      templatesResource.reload();
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : copy.screens.retryLoad);
     }
@@ -196,15 +180,10 @@ export default function TemplatesPage() {
       deleteSheet.onClose();
       setDeleting(null);
       setToast(copy.templates.deleted);
-      await load();
+      templatesResource.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.retryLoad);
     }
-  };
-
-  const refresh = () => {
-    setError("");
-    void load();
   };
 
   return (
@@ -215,31 +194,37 @@ export default function TemplatesPage() {
         actions={role === "admin" ? <button type="button" className="flex min-h-12 items-center gap-2 rounded-xl bg-leaf px-4 text-surface" onClick={openAdd}><Icon name="add" size={16} />{copy.templates.add}</button> : undefined}
       />
       <div className="grid gap-3 p-4 md:p-6">
-        {role !== undefined && role !== "admin" ? <p className="text-sm text-ink-muted">{copy.screens.askOwner}</p> : null}
-        {role === "admin" && error ? <ErrorState message={error} onRetry={refresh} /> : null}
-        {role === "admin" && templates === null && !error ? <Skeleton className="h-28" /> : null}
-        {role === "admin" && templates?.length === 0 && !error ? (
-          <EmptyState icon="recipes" message={copy.templates.noTemplates} action={<button type="button" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface" onClick={openAdd}>{copy.templates.add}</button>} />
+        {roleLoading ? <Skeleton className="h-28" /> : null}
+        {role !== undefined && !isAdmin ? <p className="text-sm text-ink-muted">{copy.screens.askOwner}</p> : null}
+        {isAdmin && error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {isAdmin ? (
+          <DataState
+            state={templatesResource}
+            emptyText={copy.templates.noTemplates}
+            emptyAction={<button type="button" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface" onClick={openAdd}>{copy.templates.add}</button>}
+            skeleton={<Skeleton className="h-28" />}
+          >
+            {(rows) => rows.map((template) => (
+              <article key={template.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2"><Icon name="recipes" className="text-leaf" /><span className="min-w-0 break-words font-medium">{template.name}</span></span>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="min-h-12 rounded-xl border border-mist px-3" onClick={() => openEdit(template)}>{copy.form.rename}</button>
+                    <button type="button" className="flex min-h-12 items-center gap-1 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.templates.delete} ${template.name}`} onClick={() => { setDeleting(template); setError(""); deleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
+                  </div>
+                </div>
+                <p className="text-sm text-ink-muted">{copy.templates.overhead}: <Money value={template.overheadCostRwf} /></p>
+                <div className="flex flex-wrap gap-2">
+                  {template.outputs.map((output, index) => (
+                    <span key={`${output.productId}-${index}`} className="rounded-full bg-leaf-soft px-3 py-1 text-sm text-leaf">
+                      {productNames.get(output.productId) ?? copy.requests.unknownProduct} × {output.units}
+                    </span>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </DataState>
         ) : null}
-        {role === "admin" && templates?.map((template) => (
-          <article key={template.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2"><Icon name="recipes" className="text-leaf" /><span className="min-w-0 break-words font-medium">{template.name}</span></span>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="min-h-12 rounded-xl border border-mist px-3" onClick={() => openEdit(template)}>{copy.form.rename}</button>
-                <button type="button" className="flex min-h-12 items-center gap-1 rounded-xl border border-berry px-3 text-berry" aria-label={`${copy.templates.delete} ${template.name}`} onClick={() => { setDeleting(template); setError(""); deleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
-              </div>
-            </div>
-            <p className="text-sm text-ink-muted">{copy.templates.overhead}: <Money value={template.overheadCostRwf} /></p>
-            <div className="flex flex-wrap gap-2">
-              {template.outputs.map((output, index) => (
-                <span key={`${output.productId}-${index}`} className="rounded-full bg-leaf-soft px-3 py-1 text-sm text-leaf">
-                  {productNames.get(output.productId) ?? copy.requests.unknownProduct} × {output.units}
-                </span>
-              ))}
-            </div>
-          </article>
-        ))}
       </div>
       <BottomSheet open={editSheet.open} title={editing ? copy.templates.edit : copy.templates.new} onClose={editSheet.onClose}>
         <div className="grid gap-4">

@@ -8,7 +8,7 @@ const page = readFileSync(resolve(webRoot, "src/app/templates/page.tsx"), "utf8"
 
 describe("batch template manager", () => {
   it("lists named templates with their product outputs", () => {
-    expect(page).toContain('apiFetch<Template[]>("/batch-templates")');
+    expect(page).toContain('useApiResource<Template[]>(isAdmin ? "/batch-templates" : null)');
     expect(page).toContain("{template.name}");
     expect(page).toContain("{template.outputs.map(");
   });
@@ -22,7 +22,7 @@ describe("batch template manager", () => {
   });
 
   it("keeps template writes admin-only", () => {
-    expect(page).toContain('role !== "admin"');
+    expect(page).toContain("role !== undefined && !isAdmin");
     expect(page).toContain("copy.screens.askOwner");
     expect(page).toContain('apiFetch(`/batch-templates/${editing.id}`, { method: "PATCH", body: JSON.stringify(payload) })');
     expect(page).toContain('apiFetch(`/batch-templates/${deleting.id}`, { method: "DELETE" })');

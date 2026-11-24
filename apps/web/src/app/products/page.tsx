@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PageHeader, StickyActionBar, type PublicRole } from "../../components/app-shell";
+import { PageHeader, StickyActionBar } from "../../components/app-shell";
 import { Icon } from "../../components/icons";
 import { ProductForm, type ProductPayload } from "../../components/product-form";
-import { BottomSheet, EmptyState, ErrorState, Skeleton, StatusBadge, Toast, useDisclosure } from "../../components/ui";
+import { BottomSheet, DataState, EmptyState, ErrorState, Skeleton, StatusBadge, Toast, useDisclosure } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
+import { useApiResource } from "../../lib/use-api-resource";
+import { useRole } from "../../lib/use-role";
 import { copy } from "../../lib/copy";
 import { formatProductPrice, toNameOptions } from "../../lib/options";
 
@@ -22,43 +24,39 @@ type ProductDetail = {
 type Ingredient = { id: number; name: string };
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [role, setRole] = useState<PublicRole>("alimentation");
+  const { role } = useRole();
+  const isAdmin = role === "admin";
+  const productsResource = useApiResource<Product[]>(isAdmin ? "/products" : null);
+  const ingredientsResource = useApiResource<Ingredient[]>(isAdmin ? "/ingredients" : null);
+  const [counts, setCounts] = useState<Record<number, number>>({});
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [editing, setEditing] = useState<ProductDetail | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const editSheet = useDisclosure();
   const deleteSheet = useDisclosure();
-  const isAdmin = role === "admin";
-
-  const load = () => {
-    setError("");
-    return apiFetch<{ user: { role: PublicRole } }>("/auth/me").then(async (auth) => {
-      setRole(auth.user.role);
-      const [productRows, ingredientRows] = await Promise.all([
-        apiFetch<Product[]>("/products"),
-        apiFetch<Ingredient[]>("/ingredients")
-      ]);
-      const details = await Promise.all(productRows
-        .filter((product) => product.id > 0)
-        .map((product) => apiFetch<ProductDetail>(`/products/${product.id}`)));
-      const counts = new Map(details.map((detail) => [detail.id, detail.ingredients.length]));
-      setProducts(productRows.map((product) => ({ ...product, ingredientCount: counts.get(product.id) ?? 0 })));
-      setIngredients(ingredientRows);
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  };
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("created") === "1") setToast(copy.products.saved);
-    void load();
   }, []);
 
-  const refresh = async () => {
-    setProducts(null);
-    await load();
-  };
+  useEffect(() => {
+    const rows = productsResource.data ?? [];
+    let cancelled = false;
+    void Promise.all(rows
+      .filter((product) => product.id > 0)
+      .map(async (product) => {
+        const detail = await apiFetch<ProductDetail>(`/products/${product.id}`);
+        return [product.id, detail.ingredients.length] as const;
+      }))
+      .then((entries) => {
+        if (!cancelled) setCounts(Object.fromEntries(entries));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [productsResource.data]);
 
   const openEdit = async (product: Product) => {
     setError("");
@@ -78,7 +76,8 @@ export default function ProductsPage() {
       editSheet.onClose();
       setEditing(null);
       setToast(copy.products.saved);
-      await refresh();
+      productsResource.reload();
+      ingredientsResource.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.retryLoad);
       throw cause;
@@ -92,7 +91,7 @@ export default function ProductsPage() {
       deleteSheet.onClose();
       setDeleting(null);
       setToast(copy.products.deleted);
-      await refresh();
+      productsResource.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.retryLoad);
     }
@@ -111,15 +110,14 @@ export default function ProductsPage() {
       />
       <div className="grid gap-3 p-4 md:p-6">
         {!isAdmin ? <p className="text-sm text-ink-muted">{copy.screens.askOwner}</p> : null}
-        {error ? <ErrorState message={error} onRetry={() => { setError(""); void refresh(); }} /> : null}
-        {products === null ? <Skeleton className="h-28" /> :
-          products.length === 0 ? (
-            <EmptyState
-              icon="product"
-              message={copy.products.noProducts}
-              action={isAdmin ? <Link href="/products/new" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface">{copy.products.add}</Link> : undefined}
-            />
-          ) : products.map((product) => {
+        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        <DataState
+          state={productsResource}
+          emptyText={copy.products.noProducts}
+          emptyAction={isAdmin ? <Link href="/products/new" className="min-h-12 rounded-xl bg-leaf px-4 py-3 text-surface">{copy.products.add}</Link> : undefined}
+          skeleton={<Skeleton className="h-28" />}
+        >
+          {(rows) => rows.map((product) => {
             const writable = isAdmin && product.id > 0;
             return (
               <article key={product.id} className="grid gap-3 rounded-xl border border-mist bg-surface p-4">
@@ -138,11 +136,12 @@ export default function ProductsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
                   <span className="font-tabular text-ink">{formatProductPrice(product.priceRwf)}</span>
-                  <span>{product.ingredientCount ?? 0} {copy.products.ingredientCount}</span>
+                  <span>{counts[product.id] ?? 0} {copy.products.ingredientCount}</span>
                 </div>
               </article>
             );
           })}
+        </DataState>
       </div>
       <BottomSheet open={editSheet.open} title={copy.products.edit} onClose={editSheet.onClose}>
         {editing ? (
@@ -156,7 +155,7 @@ export default function ProductsPage() {
               overheadCostRwf: editing.overheadCostRwf,
               ingredients: editing.ingredients.map((line) => ({ ingredientId: line.ingredientId, qtyBase: line.qtyBase, note: line.note ?? "" }))
             }}
-            ingredientOptions={toNameOptions(ingredients)}
+            ingredientOptions={toNameOptions(ingredientsResource.data ?? [])}
             onSubmit={(values) => void saveProduct(values)}
             submitLabel={copy.actions.save}
           />

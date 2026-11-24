@@ -6,8 +6,8 @@ const page = readFileSync(resolve(__dirname, "../src/app/users/page.tsx"), "utf8
 
 describe("users screen", () => {
   it("wires every user and audit endpoint", () => {
-    expect(page).toContain('apiFetch<UserRow[]>("/users")');
-    expect(page).toContain('apiFetch<AuditRow[]>("/audit")');
+    expect(page).toContain('useApiResource<UserRow[]>("/users")');
+    expect(page).toContain('useApiResource<AuditRow[]>("/audit")');
     expect(page).toContain('apiFetch("/users", {');
     expect(page).toContain('method: "POST"');
     expect(page).toContain('method: "PATCH"');
@@ -29,7 +29,7 @@ describe("users screen", () => {
     expect(page).toContain("<Skeleton");
     expect(page).toContain("copy.screens.noUsers");
     expect(page).toContain("<ErrorState");
-    expect(page).toContain("void load()");
+    expect(page).toContain("usersResource.reload()");
   });
 
   it("keeps sheet actions sticky without remounting phone or PIN inputs", () => {
