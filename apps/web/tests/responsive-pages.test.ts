@@ -8,7 +8,7 @@ const source = (path: string) => readFileSync(resolve(webRoot, path), "utf8");
 describe("product-based responsive shop screens", () => {
   it("loads products rather than legacy tiers for sales and end-of-day counts", () => {
     const shop = source("src/app/shop/page.tsx");
-    expect(shop).toContain('apiFetch<Product[]>("/products")');
+    expect(shop).toContain('useApiResource<Product[]>(sells ? "/products" : null)');
     expect(shop).toContain("productId: product.id");
     expect(shop).toContain("row.productId");
     expect(shop).not.toContain("/products/tiers");

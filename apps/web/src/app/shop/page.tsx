@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { PageHeader, StickyActionBar, type PublicRole } from "../../components/app-shell";
-import { DateNav, EmptyState, ErrorState, QtyStepper, SegmentedControl, Skeleton, Toast } from "../../components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { PageHeader, StickyActionBar } from "../../components/app-shell";
+import { DataState, DateNav, EmptyState, ErrorState, QtyStepper, SegmentedControl, Skeleton, Toast } from "../../components/ui";
 import { apiFetch } from "../../lib/api";
+import type { ApiResource } from "../../lib/api-resource";
+import { useApiResource } from "../../lib/use-api-resource";
+import { useRole } from "../../lib/use-role";
 import { copy } from "../../lib/copy";
 import { formatMoney } from "../../lib/format";
 import { formatProductPrice } from "../../lib/options";
@@ -14,6 +17,7 @@ type Product = { id: number; name: string; priceRwf: string | null };
 type SavedSale = { productId: number; unitsSold: number; paymentMethod: string };
 type Reconciliation = { expected: string; counted: string; variance: string };
 type EndCount = { unsoldUnits: number; leftoverUnits: number; wastageUnits: number };
+type SalesData = { products: Product[]; sales: SavedSale[] };
 
 const paymentMethods = [
   { value: "cash", label: copy.screens.cash },
@@ -22,46 +26,39 @@ const paymentMethods = [
 ] as const;
 
 export default function ShopPage() {
-  const [role, setRole] = useState<PublicRole | null>(null);
+  const { role, loading: roleLoading, error: roleError, reload: reloadRole } = useRole();
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const sells = role !== undefined && canRecordSales(role);
+  const productResource = useApiResource<Product[]>(sells ? "/products" : null);
+  const salesResource = useApiResource<SavedSale[]>(sells ? `/shop/sales?date=${date}` : null);
+  const reconciliation = useApiResource<Reconciliation>(sells ? `/shop/reconcile/${date}` : null);
+  const salesData = useMemo<SalesData | null>(() => (
+    sells && productResource.data && salesResource.data
+      ? { products: productResource.data, sales: salesResource.data }
+      : null
+  ), [sells, productResource.data, salesResource.data]);
+  const salesState: ApiResource<SalesData> & { reload: () => void } = {
+    data: salesData,
+    error: sells ? [productResource.error, salesResource.error].find((message) => message !== "") ?? "" : "",
+    loading: roleLoading || (sells && (productResource.loading || salesResource.loading)),
+    refreshing: productResource.refreshing || salesResource.refreshing,
+    reload: () => { productResource.reload(); salesResource.reload(); }
+  };
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [method, setMethod] = useState<(typeof paymentMethods)[number]["value"]>("cash");
   const [endCounts, setEndCounts] = useState<Record<number, EndCount>>({});
   const [countedCash, setCountedCash] = useState("");
   const [countedMomo, setCountedMomo] = useState("");
   const [reason, setReason] = useState("");
-  const [reconciliation, setReconciliation] = useState<Reconciliation | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
 
-  const sells = role !== null && canRecordSales(role);
-
-  const refreshReconciliation = useCallback(async () => {
-    setReconciliation(await apiFetch<Reconciliation>(`/shop/reconcile/${date}`));
-  }, [date]);
-
-  const load = useCallback(async () => {
-    const auth = await apiFetch<{ user: { role: PublicRole } }>("/auth/me");
-    setRole(auth.user.role);
-    if (canRecordSales(auth.user.role)) {
-      const [loadedProducts, saved] = await Promise.all([
-        apiFetch<Product[]>("/products"),
-        apiFetch<SavedSale[]>(`/shop/sales?date=${date}`)
-      ]);
-      setProducts(loadedProducts);
-      const nextCounts: Record<number, number> = {};
-      for (const row of saved) nextCounts[row.productId] = row.unitsSold;
-      setCounts(nextCounts);
-      await refreshReconciliation();
-    }
-    setError("");
-  }, [date, refreshReconciliation]);
-
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  }, [load]);
+    const next: Record<number, number> = {};
+    for (const row of salesData?.sales ?? []) next[row.productId] = row.unitsSold;
+    setCounts(next);
+  }, [salesData]);
 
   const changeDate = (next: string) => {
     setDate(next);
@@ -70,7 +67,6 @@ export default function ShopPage() {
     setCountedCash("");
     setCountedMomo("");
     setReason("");
-    setReconciliation(null);
     setError("");
     setToast("");
   };
@@ -82,6 +78,9 @@ export default function ShopPage() {
     setEndCounts({ ...endCounts, [productId]: { ...current, [field]: value } });
   };
 
+  const productRows = salesData?.products ?? [];
+  const missingPriceCounted = productRows.some((product) => product.priceRwf === null && (counts[product.id] ?? 0) > 0);
+
   const saveSales = async () => {
     if (missingPriceCounted) {
       setError(copy.screens.priceMissingSales);
@@ -92,12 +91,13 @@ export default function ShopPage() {
       await apiFetch(`/shop/sales/day/${date}`, {
         method: "PUT",
         body: JSON.stringify({
-          rows: (products ?? []).filter((product) => (counts[product.id] ?? 0) > 0).map((product) => ({
+          rows: productRows.filter((product) => (counts[product.id] ?? 0) > 0).map((product) => ({
             productId: product.id, unitsSold: counts[product.id], paymentMethod: method
           }))
         })
       });
-      await refreshReconciliation();
+      salesState.reload();
+      reconciliation.reload();
       setToast(copy.screens.salesSaved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.unsavedSales);
@@ -110,12 +110,12 @@ export default function ShopPage() {
     setSaving(true);
     try {
       if (!isValidCount(countedCash) || !isValidCount(countedMomo)) throw new Error(copy.screens.countInvalid);
-      const payload = buildEndOfDayPayload(date, countedCash, countedMomo, (products ?? []).map((product) => ({
+      const payload = buildEndOfDayPayload(date, countedCash, countedMomo, productRows.map((product) => ({
         productId: product.id,
         ...(endCounts[product.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 })
       })), reason);
       await apiFetch("/shop/end-of-day", { method: "POST", body: JSON.stringify(payload) });
-      await refreshReconciliation();
+      reconciliation.reload();
       setToast(copy.screens.endOfDaySaved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.screens.retryLoad);
@@ -124,16 +124,16 @@ export default function ShopPage() {
     }
   };
 
-  const revenue = calculateSalesTotal(products ?? [], counts);
-  const missingPriceCounted = (products ?? []).some((product) => product.priceRwf === null && (counts[product.id] ?? 0) > 0);
-  const sections = role === null ? [] : getShopSections(role);
+  const revenue = calculateSalesTotal(productRows, counts);
+  const sections = role === undefined ? [] : getShopSections(role);
 
   return (
     <section>
       <PageHeader title={copy.navigation.shop} />
       <div className="grid gap-4 p-4 md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => { void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad)); }} /> : null}
-        {role === null ? <Skeleton className="h-20" /> : (
+        {roleError ? <ErrorState message={roleError} onRetry={reloadRole} /> : null}
+        {error ? <ErrorState message={error} onRetry={() => setError("")} /> : null}
+        {roleLoading ? <Skeleton className="h-20" /> : (
           <nav className="flex flex-wrap gap-2" aria-label={copy.navigation.shop}>
             {sections.map((section) => <Link key={section.href} href={section.href} className="flex min-h-12 items-center rounded-xl border border-mist bg-surface px-4 text-sm text-ink">{section.label}</Link>)}
           </nav>
@@ -151,44 +151,48 @@ export default function ShopPage() {
                   if (selected) setMethod(selected.value);
                 }}
               />
-              {products === null ? <Skeleton className="h-24" /> : products.length === 0 ? <EmptyState icon="product" message={copy.form.noProducts} /> : (
-                <div className="grid gap-2">
-                  {products.map((product) => (
-                    <article key={product.id} className="flex min-h-20 flex-wrap items-center gap-3 rounded-xl border border-mist p-3">
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words font-medium">{product.name}</span>
-                        <span className="text-sm text-ink-muted">{formatProductPrice(product.priceRwf)}</span>
-                      </span>
-                      <QtyStepper value={counts[product.id] ?? 0} onChange={(value) => setCount(product.id, value)} />
-                    </article>
-                  ))}
-                </div>
-              )}
+              <DataState state={salesState} emptyText={copy.form.noProducts} skeleton={<Skeleton className="h-24" />}>
+                {({ products }) => products.length === 0 ? <EmptyState icon="product" message={copy.form.noProducts} /> : (
+                  <div className="grid gap-2">
+                    {products.map((product) => (
+                      <article key={product.id} className="flex min-h-20 flex-wrap items-center gap-3 rounded-xl border border-mist p-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words font-medium">{product.name}</span>
+                          <span className="text-sm text-ink-muted">{formatProductPrice(product.priceRwf)}</span>
+                        </span>
+                        <QtyStepper value={counts[product.id] ?? 0} onChange={(value) => setCount(product.id, value)} />
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </DataState>
             </section>
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="font-tabular">{missingPriceCounted ? copy.priceMissing : formatMoney(revenue)}</span>
-                <button type="button" className="min-h-12 rounded-xl bg-leaf px-5 text-surface disabled:opacity-60" disabled={saving || products === null || missingPriceCounted} onClick={() => void saveSales()}>{copy.actions.save} {copy.screens.recordSales}</button>
+                <button type="button" className="min-h-12 rounded-xl bg-leaf px-5 text-surface disabled:opacity-60" disabled={saving || salesState.data === null || missingPriceCounted} onClick={() => void saveSales()}>{copy.actions.save} {copy.screens.recordSales}</button>
               </div>
             </StickyActionBar>
 
             <section className="grid gap-3 rounded-xl border border-mist bg-surface p-4 md:mt-6">
               <h2 className="font-heading text-lg font-semibold">{copy.screens.endOfDay}</h2>
               <p className="text-sm text-ink-muted">{copy.screens.endOfDayHint}</p>
-              {reconciliation === null ? <Skeleton className="h-12" /> : (
-                <div className="flex flex-wrap gap-4 text-sm">
-                  <span>{copy.screens.expected}: <strong className="font-tabular">{formatMoney(reconciliation.expected)}</strong></span>
-                  <span>{copy.screens.variance}: <strong className="font-tabular">{formatMoney(reconciliation.variance)}</strong></span>
-                </div>
-              )}
+              <DataState state={reconciliation} emptyText={copy.screens.retryLoad} skeleton={<Skeleton className="h-12" />}>
+                {(row) => (
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    <span>{copy.screens.expected}: <strong className="font-tabular">{formatMoney(row.expected)}</strong></span>
+                    <span>{copy.screens.variance}: <strong className="font-tabular">{formatMoney(row.variance)}</strong></span>
+                  </div>
+                )}
+              </DataState>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm"><span>{copy.screens.countedCash}</span><input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-3" inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} /></label>
                 <label className="grid gap-1 text-sm"><span>{copy.screens.countedMomo}</span><input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-3" inputMode="decimal" value={countedMomo} onChange={(event) => setCountedMomo(event.target.value)} /></label>
               </div>
               <label className="grid gap-1 text-sm"><span>{copy.form.reasonLabel}</span><input className="min-h-12 w-full min-w-0 rounded-xl border border-mist px-3" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-              {products === null ? null : products.length === 0 ? null : (
+              {productRows.length === 0 ? null : (
                 <div className="grid gap-2">
-                  {products.map((product) => {
+                  {productRows.map((product) => {
                     const countsForProduct = endCounts[product.id] ?? { unsoldUnits: 0, leftoverUnits: 0, wastageUnits: 0 };
                     return (
                       <div key={product.id} className="min-w-0 rounded-xl border border-mist p-3">

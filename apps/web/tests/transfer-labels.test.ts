@@ -18,7 +18,7 @@ describe("transfer and shop stock labels", () => {
 
   it("uses product rows and the product balance fields returned by the API", () => {
     const stock = source("src/app/shop/stock/page.tsx");
-    expect(stock).toContain('apiFetch<Product[]>("/products")');
+    expect(stock).toContain('useApiResource<Product[]>("/products")');
     expect(stock).toContain("/shop/balance/${product.id}");
     expect(stock).toContain("sent: number");
     expect(stock).toContain("sold: number");
