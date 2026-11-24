@@ -1,8 +1,19 @@
+import { clearApiCache, getCached, isCacheablePath, setCached, setSessionKey } from "./api-cache";
+
 export type ApiError = {
   error: { code: string; message: string; details?: unknown };
 };
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+type ApiFetchOptions = { skipCacheRead?: boolean };
+
+export async function apiFetch<T>(path: string, init?: RequestInit, options?: ApiFetchOptions): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const canCacheRead = method === "GET" && isCacheablePath(path);
+  if (canCacheRead && !options?.skipCacheRead) {
+    const cached = getCached<T>(path);
+    if (cached) return cached.value;
+  }
+
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, { ...init, credentials: "include", headers: { "content-type": "application/json", ...init?.headers } });
@@ -12,6 +23,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ApiError | null;
+    if (response.status === 401) clearApiCache();
     if (response.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
       window.location.assign("/login");
     }
@@ -20,6 +32,19 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     failure.code = body?.error.code;
     throw failure;
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  if (response.status === 204) {
+    if (method !== "GET") clearApiCache();
+    return undefined as T;
+  }
+
+  const data = (await response.json()) as T;
+  if (path === "/auth/me") {
+    const user = (data as { user?: { id?: number; role?: string; active?: boolean } } | null)?.user;
+    if (typeof user?.id === "number" && typeof user.role === "string" && typeof user.active === "boolean") {
+      setSessionKey(user.id, user.role, user.active);
+    }
+  }
+  if (canCacheRead) setCached(path, data);
+  if (method !== "GET") clearApiCache();
+  return data;
 }
