@@ -152,8 +152,14 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
   return (
     <div className="min-h-screen bg-flour">
       {navigating ? (
-        <div className="fixed inset-x-0 top-0 z-50 h-px bg-leaf-soft" role="progressbar" aria-label={copy.screens.navigating} aria-valuetext={copy.screens.navigating}>
-          <div className="h-full w-2/3 bg-leaf" />
+        <div className="fixed inset-x-0 top-0 z-50" aria-live="polite">
+          <div className="h-1 bg-leaf-soft" role="progressbar" aria-label={copy.screens.navigating} aria-valuetext={copy.screens.navigating}>
+            <div className="h-full w-2/3 bg-leaf" />
+          </div>
+          <div className="mx-auto mt-2 flex w-fit items-center gap-2 rounded-full border border-mist bg-surface px-3 py-2 text-xs text-ink">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-mist border-t-leaf" aria-hidden="true" />
+            <span>{copy.screens.navigating}</span>
+          </div>
         </div>
       ) : null}
       <aside className="fixed inset-y-0 left-0 hidden border-r border-mist bg-surface p-3 md:block md:w-52">

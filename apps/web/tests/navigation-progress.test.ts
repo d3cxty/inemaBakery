@@ -64,4 +64,17 @@ describe("navigation progress", () => {
       expect(source).toContain(token);
     }
   });
+
+  it("shows a visible label and spinner, not just a one-pixel line", () => {
+    const source = readFileSync(resolve(__dirname, "../src/components/app-shell.tsx"), "utf8");
+    for (const token of [
+      "h-1",
+      "animate-spin",
+      "border-t-leaf",
+      ">{copy.screens.navigating}<",
+      'aria-live="polite"',
+    ]) {
+      expect(source).toContain(token);
+    }
+  });
 });

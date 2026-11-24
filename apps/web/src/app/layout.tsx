@@ -1,6 +1,6 @@
 import "./globals.css";
 import { Providers } from "./providers";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import localFont from "next/font/local";
 import { AppShell } from "../components/app-shell";
 import type { Metadata } from "next";
 
@@ -18,8 +18,18 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: "default", title: "INEMA" }
 };
 
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap" });
-const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque-latin.woff2",
+  variable: "--font-bricolage",
+  display: "swap",
+  weight: "600 700"
+});
+const figtree = localFont({
+  src: "./fonts/figtree-latin.woff2",
+  variable: "--font-figtree",
+  display: "swap",
+  weight: "400 700"
+});
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
