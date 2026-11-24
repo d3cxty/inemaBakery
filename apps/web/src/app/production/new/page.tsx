@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { PageHeader, StickyActionBar, type PublicRole } from "../../../components/app-shell";
+import { PageHeader, StickyActionBar } from "../../../components/app-shell";
 import { Icon } from "../../../components/icons";
-import { EmptyState, ErrorState, InputRow, NameSelect, SegmentedControl, Skeleton, StatusBadge, Toast } from "../../../components/ui";
+import { DataState, EmptyState, ErrorState, InputRow, NameSelect, SegmentedControl, Skeleton, StatusBadge, Toast } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
+import type { ApiResource } from "../../../lib/api-resource";
+import { useApiResource } from "../../../lib/use-api-resource";
+import { useRole } from "../../../lib/use-role";
 import {
   batchOutputSummary,
   buildBatchPayload,
@@ -49,15 +52,41 @@ const emptyForm = (): BatchFormValues => ({
   outputs: []
 });
 
+type BatchFormData = {
+  ingredients: Ingredient[];
+  products: Product[];
+  templates: Template[];
+  batches: SourceBatch[];
+};
+
 export default function NewProductionPage() {
-  const [role, setRole] = useState<PublicRole | undefined>();
-  const [ingredients, setIngredients] = useState<Ingredient[] | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [batches, setBatches] = useState<SourceBatch[]>([]);
+  const { role, loading: roleLoading, error: roleError, reload: reloadRole } = useRole();
+  const ready = role !== undefined && role !== "alimentation";
+  const ingredientResource = useApiResource<Ingredient[]>(ready ? "/ingredients" : null);
+  const productResource = useApiResource<Product[]>(ready ? "/products" : null);
+  const templateResource = useApiResource<Template[]>(ready ? "/batch-templates" : null);
+  const batchResource = useApiResource<SourceBatch[]>(ready ? "/production" : null);
+  const resources = [ingredientResource, productResource, templateResource, batchResource];
+  const formState: ApiResource<BatchFormData> & { reload: () => void } = {
+    data: ready && ingredientResource.data && productResource.data && templateResource.data && batchResource.data
+      ? {
+        ingredients: ingredientResource.data,
+        products: productResource.data,
+        templates: templateResource.data,
+        batches: batchResource.data
+      }
+      : null,
+    error: ready ? resources.map((resource) => resource.error).find((message) => message !== "") ?? "" : "",
+    loading: roleLoading || (ready && resources.some((resource) => resource.loading)),
+    refreshing: resources.some((resource) => resource.refreshing),
+    reload: () => { for (const resource of resources) resource.reload(); }
+  };
+  const ingredients = formState.data?.ingredients;
+  const products = formState.data?.products ?? [];
+  const templates = formState.data?.templates ?? [];
+  const batches = formState.data?.batches ?? [];
   const [values, setValues] = useState<BatchFormValues>(emptyForm);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [loadError, setLoadError] = useState("");
   const [previewError, setPreviewError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -65,26 +94,6 @@ export default function NewProductionPage() {
   const [toast, setToast] = useState("");
   const [savedBatchId, setSavedBatchId] = useState<number | null>(null);
   const previewRequestRef = useRef(0);
-
-  const load = () => {
-    setLoadError("");
-    return apiFetch<{ user: { role: PublicRole } }>("/auth/me").then(async (auth) => {
-      setRole(auth.user.role);
-      if (auth.user.role === "alimentation") return;
-      const [ingredientRows, productRows, templateRows, batchRows] = await Promise.all([
-        apiFetch<Ingredient[]>("/ingredients"),
-        apiFetch<Product[]>("/products"),
-        apiFetch<Template[]>("/batch-templates"),
-        apiFetch<SourceBatch[]>("/production")
-      ]);
-      setIngredients(ingredientRows);
-      setProducts(productRows);
-      setTemplates(templateRows);
-      setBatches(batchRows);
-    }).catch((reason: unknown) => setLoadError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  };
-
-  useEffect(() => { void load(); }, []);
 
   const update = (patch: Partial<BatchFormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -208,11 +217,14 @@ export default function NewProductionPage() {
     <section>
       <PageHeader title={copy.form.logABatch} back="/production" />
       <div className="grid gap-4 p-4 md:max-w-3xl md:p-6">
-        {loadError ? <ErrorState message={loadError} onRetry={() => { setSaveError(""); setLoadError(""); void load(); }} /> : null}
-        {!loadError && role === undefined ? <Skeleton className="h-32" /> : null}
-        {!loadError && role === "alimentation" ? <ErrorState message={copy.screens.askOwner} /> : null}
-        {!loadError && role !== undefined && role !== "alimentation" ? (
-          <>
+        {roleError ? <ErrorState message={roleError} onRetry={reloadRole} /> : null}
+        {roleLoading ? <Skeleton className="h-32" /> : null}
+        {!roleLoading && !roleError && role === undefined ? <p className="text-sm text-ink-muted">{copy.screens.retryLoad}</p> : null}
+        {role === "alimentation" ? <ErrorState message={copy.screens.askOwner} /> : null}
+        {ready ? (
+          <DataState state={formState} emptyText={copy.form.noIngredients} skeleton={<Skeleton className="h-32" />}>
+            {({ ingredients, products, templates, batches }) => (
+              <>
             <SegmentedControl
               options={[copy.production.useTemplate, copy.production.previousBatch, copy.production.fromScratch]}
               value={values.path === "template" ? copy.production.useTemplate : values.path === "previous" ? copy.production.previousBatch : copy.production.fromScratch}
@@ -314,7 +326,7 @@ export default function NewProductionPage() {
               ) : null}
             </div>
 
-            {error ? <ErrorState message={error} onRetry={() => { setSaveError(""); setLoadError(""); void load(); }} /> : null}
+            {error ? <ErrorState message={error} onRetry={() => setSaveError("")} /> : null}
             {payloadProblem ? <ErrorState message={payloadProblem} /> : null}
 
             <div className="grid gap-2">
@@ -349,10 +361,12 @@ export default function NewProductionPage() {
                   </>
                   ) : null}
             </div>
-          </>
+              </>
+            )}
+          </DataState>
         ) : null}
       </div>
-      {!loadError && role !== undefined && role !== "alimentation" ? (
+      {ready ? (
         <StickyActionBar>
           <button type="button" className="min-h-12 w-full rounded-xl bg-leaf text-surface disabled:opacity-60" disabled={saving || savedBatchId !== null} onClick={() => void save()}>{copy.form.logBatch}</button>
           {savedBatchId !== null ? <Link href={`/production/${savedBatchId}`} className="mt-2 flex min-h-12 items-center justify-center text-leaf underline">{copy.requests.viewBatch}</Link> : null}

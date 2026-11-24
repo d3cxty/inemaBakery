@@ -3,11 +3,14 @@
 import { remainingUnits, type DeliveryStatus } from "@inema/domain";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { PageHeader, StickyActionBar, type PublicRole } from "../../../components/app-shell";
+import { useState } from "react";
+import { PageHeader, StickyActionBar } from "../../../components/app-shell";
 import { Icon } from "../../../components/icons";
-import { BottomSheet, EmptyState, ErrorState, InputRow, QtyStepper, Skeleton, StatusBadge, Toast, useDisclosure } from "../../../components/ui";
+import { BottomSheet, DataState, EmptyState, ErrorState, InputRow, QtyStepper, Skeleton, StatusBadge, Toast, useDisclosure } from "../../../components/ui";
 import { apiFetch } from "../../../lib/api";
+import type { ApiResource } from "../../../lib/api-resource";
+import { useApiResource } from "../../../lib/use-api-resource";
+import { useRole } from "../../../lib/use-role";
 import { batchOutputSummary, formatBatchProfit, type ProductPriceRow } from "../../../lib/batch-form";
 import { copy } from "../../../lib/copy";
 import { canSendTransfer, getDeliveryLabel } from "../../../lib/delivery";
@@ -38,13 +41,35 @@ function isConflict(reason: unknown): boolean {
   return failure.status === 409 || failure.code === "CONFLICT";
 }
 
+type BatchDetailData = {
+  batch: Batch;
+  requests: LinkedRequest[];
+  products: Product[];
+};
+
 export default function ProductionDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const [batch, setBatch] = useState<Batch | null>(null);
-  const [role, setRole] = useState<PublicRole>("alimentation");
-  const [products, setProducts] = useState<Product[]>([]);
-  const [linkedRequests, setLinkedRequests] = useState<LinkedRequest[]>([]);
+  const { role } = useRole();
+  const batchResource = useApiResource<Batch>(`/production/${params.id}`);
+  const requestResource = useApiResource<LinkedRequest[]>("/production-requests");
+  const productResource = useApiResource<Product[]>("/products");
+  const resources = [batchResource, requestResource, productResource];
+  const detailState: ApiResource<BatchDetailData> & { reload: () => void } = {
+    data: batchResource.data && requestResource.data && productResource.data
+      ? {
+        batch: batchResource.data,
+        requests: requestResource.data,
+        products: productResource.data
+      }
+      : null,
+    error: resources.map((resource) => resource.error).find((message) => message !== "") ?? "",
+    loading: resources.some((resource) => resource.loading),
+    refreshing: resources.some((resource) => resource.refreshing),
+    reload: () => { for (const resource of resources) resource.reload(); }
+  };
+  const current = detailState.data?.batch ?? null;
+  const products = detailState.data?.products ?? [];
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Output | null>(null);
   const [units, setUnits] = useState(0);
@@ -56,28 +81,11 @@ export default function ProductionDetailPage() {
   const deleteSheet = useDisclosure();
   const batchId = Number(params.id);
   const isAdmin = role === "admin";
-
-  const load = () => {
-    setBatch(null);
-    return Promise.all([
-      apiFetch<Batch>(`/production/${params.id}`),
-      apiFetch<{ user: { role: PublicRole } }>("/auth/me"),
-      apiFetch<LinkedRequest[]>("/production-requests"),
-      apiFetch<Product[]>("/products")
-    ])
-      .then(([detail, auth, requests, productRows]) => {
-        setBatch(detail);
-        setRole(auth.user.role);
-        setProducts(productRows);
-        setLinkedRequests(requests.filter((request) => request.fulfilledBatchId === batchId));
-      })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : copy.screens.retryLoad));
-  };
-
-  useEffect(() => { void load(); }, [params.id]);
+  const reload = detailState.reload;
+  const linkedRequests = detailState.data?.requests.filter((request) => request.fulfilledBatchId === batchId) ?? [];
 
   const available = selected
-    ? remainingUnits(selected.units, batch?.transfers.filter((transfer) => transfer.productId === selected.productId) ?? [])
+    ? remainingUnits(selected.units, current?.transfers.filter((transfer) => transfer.productId === selected.productId) ?? [])
     : 0;
 
   const openSheet = (output: Output) => {
@@ -103,7 +111,7 @@ export default function ProductionDetailPage() {
       sheet.onClose();
       setSelected(null);
       setToast(copy.transfers.saved);
-      await load();
+      reload();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : copy.screens.retryLoad);
     } finally {
@@ -119,7 +127,7 @@ export default function ProductionDetailPage() {
       await apiFetch(`/production/${params.id}`, { method: "PATCH", body: JSON.stringify({ batchDate: dateDraft }) });
       dateSheet.onClose();
       setToast(copy.production.dateSaved);
-      await load();
+      reload();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : copy.screens.retryLoad);
     } finally {
@@ -143,25 +151,26 @@ export default function ProductionDetailPage() {
     }
   };
 
-  const expectedSale = batch ? batchOutputSummary(batch.outputs, products) : null;
-
   return (
     <section>
       <PageHeader
         title={`${copy.production.batchLabel} ${params.id}`}
         back="/production"
-        actions={isAdmin && batch ? (
+        actions={isAdmin && current ? (
           <div className="flex gap-2">
-            <button type="button" className="min-h-12 rounded-xl border border-mist px-3" aria-label={copy.production.editDate} onClick={() => { setDateDraft(batch.batchDate); setError(""); dateSheet.onOpen(); }}><Icon name="edit" size={16} /></button>
+            <button type="button" className="min-h-12 rounded-xl border border-mist px-3" aria-label={copy.production.editDate} onClick={() => { setDateDraft(current.batchDate); setError(""); dateSheet.onOpen(); }}><Icon name="edit" size={16} /></button>
             <button type="button" className="flex min-h-12 items-center gap-1 rounded-xl border border-berry px-3 text-berry" aria-label={copy.production.deleteBatch} onClick={() => { setError(""); deleteSheet.onOpen(); }}><Icon name="delete" size={16} /></button>
           </div>
         ) : undefined}
       />
       <div className="grid gap-3 p-4 md:max-w-2xl md:p-6">
-        {error ? <ErrorState message={error} onRetry={() => { setError(""); void load(); }} /> : null}
-        {batch === null && !error ? <div className="grid gap-3"><Skeleton className="h-28" /><Skeleton className="h-20" /><Skeleton className="h-20" /></div> : null}
-        {batch !== null ? (
-          <>
+        {error ? <ErrorState message={error} onRetry={() => { setError(""); reload(); }} /> : null}
+        <DataState state={detailState} emptyText={copy.production.noBatches} skeleton={<div className="grid gap-3"><Skeleton className="h-28" /><Skeleton className="h-20" /><Skeleton className="h-20" /></div>}>
+          {(row) => {
+            const batch = row.batch;
+            const expectedSale = batchOutputSummary(batch.outputs, products);
+            return (
+              <>
             <div className="rounded-xl border border-mist bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StatusBadge status={batch.deliveryStatus === "pending_delivery" ? "pending" : "ok"} label={getDeliveryLabel(batch.deliveryStatus)} />
@@ -224,7 +233,7 @@ export default function ProductionDetailPage() {
                   <span>{output.label || copy.requests.unknownProduct}</span>
                   <span className="flex items-center gap-3">
                     <span className="font-tabular">{output.units} {copy.production.units}</span>
-                    {canSendTransfer(role) ? (
+                    {canSendTransfer(role ?? "alimentation") ? (
                       <button type="button" className="flex min-h-12 items-center gap-1 rounded-xl bg-leaf px-3 text-surface" onClick={() => openSheet(output)}>
                         <Icon name="restock" size={16} />{copy.delivery.sendToShop}
                       </button>
@@ -251,8 +260,10 @@ export default function ProductionDetailPage() {
                 ))}
               </div>
             ) : null}
-          </>
-        ) : null}
+              </>
+            );
+          }}
+        </DataState>
       </div>
       <StickyActionBar><Link href="/production/new" className="flex min-h-12 items-center justify-center rounded-xl bg-leaf text-surface">{copy.production.anotherBatch}</Link></StickyActionBar>
       <BottomSheet open={sheet.open} title={selected ? `${copy.delivery.sendToShop}: ${selected.label || copy.requests.unknownProduct}` : copy.delivery.sendToShop} onClose={sheet.onClose}>

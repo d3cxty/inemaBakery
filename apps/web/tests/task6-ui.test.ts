@@ -90,10 +90,10 @@ describe("Task 6 batch and product UI", () => {
 describe("Task 6 review fixes", () => {
   it("renders batch load failures outside the role gate", () => {
     const page = source("src/app/production/new/page.tsx");
-    expect(page).toContain("{loadError ? <ErrorState message={loadError}");
-    expect(page).toContain("{!loadError && role === undefined ? <Skeleton");
-    expect(page).toContain('{!loadError && role !== undefined && role !== "alimentation" ? (');
-    expect(page.indexOf("{loadError ?")).toBeLessThan(page.indexOf("role === undefined ? <Skeleton"));
+    expect(page).toContain("{roleError ? <ErrorState message={roleError} onRetry={reloadRole} /> : null}");
+    expect(page).toContain("{roleLoading ? <Skeleton className=\"h-32\" /> : null}");
+    expect(page).toContain("{ready ? (");
+    expect(page.indexOf("{roleError ?")).toBeLessThan(page.indexOf("{ready ? ("));
   });
 
   it("ignores stale preview responses", () => {
@@ -117,7 +117,7 @@ describe("Task 6 review fixes", () => {
 
   it("surfaces linked-request load failures", () => {
     const page = source("src/app/production/[id]/page.tsx");
-    expect(page).toContain('apiFetch<LinkedRequest[]>("/production-requests")');
+    expect(page).toContain('useApiResource<LinkedRequest[]>("/production-requests")');
     expect(page).not.toContain(".catch(() => [] as LinkedRequest[])");
   });
 

@@ -23,7 +23,7 @@ describe("batch output editor", () => {
       { productId: "11", units: "2" },
       { productId: "12", units: "3" }
     ]);
-    expect(form).toContain('apiFetch<Template[]>("/batch-templates")');
+    expect(form).toContain('useApiResource<Template[]>(ready ? "/batch-templates" : null)');
     expect(form).toContain("outputsFromTemplate(template.outputs)");
     expect(form).toContain("copy.production.chooseTemplate");
   });
