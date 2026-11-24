@@ -104,7 +104,7 @@ export default function ProductsPage() {
         title={copy.products.title}
         actions={isAdmin ? (
           <div className="flex flex-wrap gap-2">
-            <Link href="/templates" className="flex min-h-12 items-center gap-2 rounded-xl border border-mist px-3">{copy.templates.title}</Link>
+            <Link href="/templates" className="flex min-h-12 items-center gap-2 rounded-xl border border-mist px-3"><Icon name="recipes" size={16} />{copy.navigation.templates}</Link>
             <Link href="/products/new" className="flex min-h-12 items-center gap-2 rounded-xl bg-leaf px-4 text-surface"><Icon name="add" size={16} />{copy.products.add}</Link>
           </div>
         ) : undefined}

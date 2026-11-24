@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { formatMoney, formatQuantity } from "../lib/format";
 import type { NameOption } from "../lib/options";
+import type { ApiResource } from "../lib/api-resource";
+import { dataStateStatus } from "../lib/data-state";
+import { copy } from "../lib/copy";
 
 export function BottomSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
   const closeRef = useRef(onClose);
@@ -54,8 +57,22 @@ export function StatusBadge({ status, label }: { status: "ok" | "low" | "missing
 }
 export function StatTile({ label, value, accent = false }: { label: string; value: React.ReactNode; accent?: boolean }) { return <div className={`rounded-xl border border-mist p-4 ${accent ? "bg-leaf text-wheat" : "bg-surface"}`}><p className="text-sm text-ink-muted">{label}</p><p className="mt-1 font-heading text-2xl font-semibold font-tabular">{value}</p></div>; }
 export function EmptyState({ icon = "ingredient", message, action }: { icon?: import("./icons").IconName; message: string; action?: React.ReactNode }) { return <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-mist p-8 text-center"><Icon name={icon} size={40} className="text-ink-muted" /><p>{message}</p>{action}</div>; }
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="rounded-xl border border-berry bg-berry-soft p-4 text-berry"><p>{message}</p>{onRetry ? <button className="mt-3 min-h-12 rounded-xl border border-berry px-4" onClick={onRetry}>Retry</button> : null}</div>; }
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="rounded-xl border border-berry bg-berry-soft p-4 text-berry"><p>{message}</p>{onRetry ? <button className="mt-3 min-h-12 rounded-xl border border-berry px-4" onClick={onRetry}>{copy.screens.retry}</button> : null}</div>; }
 export function Skeleton({ className = "" }: { className?: string }) { return <div className={`animate-pulse rounded-xl bg-mist ${className}`} aria-hidden="true" />; }
+
+export function DataState<T>({ state, emptyText, emptyAction, skeleton, children }: { state: ApiResource<T> & { reload: () => void }; emptyText: string; emptyAction?: React.ReactNode; skeleton?: React.ReactNode; children: (data: T) => React.ReactNode }) {
+  const status = dataStateStatus(state);
+  if (status === "skeleton") return <>{skeleton ?? <Skeleton className="h-28" />}</>;
+  if (status === "error") return <ErrorState message={state.error || copy.screens.retryLoad} onRetry={state.reload} />;
+  if (status === "empty") return <EmptyState message={emptyText} action={emptyAction} />;
+  return (
+    <div className="grid gap-3">
+      {state.refreshing ? <p className="text-sm text-ink-muted" role="status">{copy.screens.updating}</p> : null}
+      {state.error ? <ErrorState message={state.error} onRetry={state.reload} /> : null}
+      {state.data !== null ? children(state.data) : null}
+    </div>
+  );
+}
 export function Toast({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
   const [visible, setVisible] = useState(true);
   const dismissRef = useRef(onDismiss);
