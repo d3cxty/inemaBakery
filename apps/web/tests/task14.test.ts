@@ -49,6 +49,12 @@ describe("Task 14 PWA and page metadata", () => {
     expect(worker).toContain("APP_SHELL");
     expect(worker).toContain("cache.addAll");
     expect(worker).toContain("fetch(request)");
-    expect(worker).not.toContain("/api/");
+    expect(worker).toContain("inema-app-shell-v2");
+    expect(worker).toContain('startsWith("/api/")');
+    expect(worker).toContain('startsWith("/_next/static/")');
+    expect(worker).toContain('startsWith("/brand/")');
+    expect(worker).toContain("caches.match(request)");
+    expect(worker).toContain("cache.put(request");
+    expect(worker.slice(0, worker.indexOf("];"))).toContain('"/favicon.ico"');
   });
 });
