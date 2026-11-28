@@ -16,7 +16,9 @@ RUN corepack enable
 COPY --from=build /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 COPY --from=build /app/apps/api/package.json apps/api/package.json
 COPY --from=build /app/packages/domain/package.json packages/domain/package.json
-RUN pnpm install --frozen-lockfile --prod
+RUN pnpm install --frozen-lockfile
+COPY --from=build /app/apps/api/drizzle.config.ts apps/api/drizzle.config.ts
+COPY --from=build /app/apps/api/src/db apps/api/src/db
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/packages/domain/dist packages/domain/dist
 ENV NODE_ENV=production

@@ -21,6 +21,14 @@ describe("deployment hygiene", () => {
     expect(domainConfig).not.toContain('"noEmit": true');
   });
 
+  it("installs the migration tool and files in the runtime image", () => {
+    const dockerfile = read("apps/api/Dockerfile");
+
+    expect(dockerfile).not.toContain("pnpm install --frozen-lockfile --prod");
+    expect(dockerfile).toContain("COPY --from=build /app/apps/api/drizzle.config.ts apps/api/drizzle.config.ts");
+    expect(dockerfile).toContain("COPY --from=build /app/apps/api/src/db apps/api/src/db");
+  });
+
   it("has a snapshot for every migration", () => {
     const journal = JSON.parse(read("apps/api/src/db/migrations/meta/_journal.json")) as {
       entries: Array<{ idx: number; tag: string }>;
