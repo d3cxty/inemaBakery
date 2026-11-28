@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { resolvePurchaseUnit, unitCost } from "@inema/domain";
 import { createDb } from "./client.js";
 import { ingredients, products, productTiers, recipeItems, recipeYields, recipes, users } from "./schema.js";
@@ -42,10 +42,8 @@ export async function seedDatabase(db: SeedDb) {
         const [product] = await tx.select({ id: products.id }).from(products).where(eq(products.name, productName));
         if (!product) throw new Error(`Seed product missing: ${productName}`);
         const [existingTier] = await tx.select({ id: productTiers.id }).from(productTiers)
-          .where(and(eq(productTiers.productId, product.id), eq(productTiers.label, label), eq(productTiers.active, true)));
-        if (existingTier) {
-          await tx.update(productTiers).set({ priceRwf, active: true }).where(eq(productTiers.id, existingTier.id));
-        } else {
+          .where(and(eq(productTiers.productId, product.id), eq(productTiers.label, label)));
+        if (!existingTier) {
           await tx.insert(productTiers).values({ productId: product.id, label, priceRwf });
         }
       }
@@ -67,19 +65,27 @@ export async function seedDatabase(db: SeedDb) {
         const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(eq(recipes.name, item.recipeName));
         const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.name, item.ingredientName));
         if (!recipe || !ingredient) throw new Error(`Seed recipe item missing: ${item.recipeName}/${item.ingredientName}`);
-        await tx.insert(recipeItems).values({
-          recipeId: recipe.id,
-          ingredientId: ingredient.id,
+        const noteMatch = item.note === undefined ? isNull(recipeItems.note) : eq(recipeItems.note, item.note);
+        const [existingItem] = await tx.select({ id: recipeItems.id }).from(recipeItems)
+          .where(and(
+            eq(recipeItems.recipeId, recipe.id),
+            eq(recipeItems.ingredientId, ingredient.id),
+            noteMatch
+          ));
+        const values = {
           qtyBase: item.qtyBase,
-          overrideUnitCostRwf: item.overrideUnitCostRwf,
-          note: item.note
-        }).onConflictDoUpdate({
-          target: [recipeItems.recipeId, recipeItems.ingredientId, recipeItems.note],
-          set: {
-            qtyBase: item.qtyBase,
-            overrideUnitCostRwf: item.overrideUnitCostRwf
-          }
-        });
+          overrideUnitCostRwf: item.overrideUnitCostRwf
+        };
+        if (existingItem) {
+          await tx.update(recipeItems).set(values).where(eq(recipeItems.id, existingItem.id));
+        } else {
+          await tx.insert(recipeItems).values({
+            recipeId: recipe.id,
+            ingredientId: ingredient.id,
+            note: item.note,
+            ...values
+          });
+        }
       }
 
       for (const [recipeName, tierLabel, units] of seedRecipeYields) {
