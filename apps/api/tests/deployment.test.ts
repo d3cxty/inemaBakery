@@ -21,6 +21,20 @@ describe("deployment hygiene", () => {
     expect(domainConfig).not.toContain('"noEmit": true');
   });
 
+  it("configures the monorepo root for Vercel", () => {
+    const vercel = JSON.parse(read("vercel.json")) as {
+      framework?: string;
+      buildCommand?: string;
+      installCommand?: string;
+      outputDirectory?: string;
+    };
+
+    expect(vercel.framework).toBe("nextjs");
+    expect(vercel.buildCommand).toBe("pnpm --filter @inema/web build");
+    expect(vercel.installCommand).toContain("pnpm install --frozen-lockfile");
+    expect(vercel.outputDirectory).toBe("apps/web/.next");
+  });
+
   it("has a snapshot for every migration", () => {
     const journal = JSON.parse(read("apps/api/src/db/migrations/meta/_journal.json")) as {
       entries: Array<{ idx: number; tag: string }>;
