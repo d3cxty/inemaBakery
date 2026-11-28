@@ -1,15 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { buildLoginPayload, normalizeLoginPhone } from "../src/lib/auth";
+import { buildLoginPayload, isValidLoginPhone, normalizeLoginPhone } from "../src/lib/auth";
 import { getRoleNavigation, getIconOnlyAriaLabel } from "../src/components/app-shell";
 
 describe("Task 12 login and role-aware shell", () => {
   it("normalizes accepted phone formats and submits the PIN", () => {
     expect(normalizeLoginPhone("0781234567")).toBe("0781234567");
     expect(normalizeLoginPhone("+250781234567")).toBe("0781234567");
+    expect(normalizeLoginPhone("0790078092")).toBe("0790078092");
+    expect(normalizeLoginPhone("+250790078092")).toBe("0790078092");
     expect(buildLoginPayload("+250781234567", "1234")).toEqual({
       phone: "0781234567",
       pin: "1234"
     });
+    expect(buildLoginPayload("+250790078092", "1234")).toEqual({
+      phone: "0790078092",
+      pin: "1234"
+    });
+  });
+
+  it("accepts 078 and 079 login phones but rejects other prefixes", () => {
+    expect(isValidLoginPhone("0781234567")).toBe(true);
+    expect(isValidLoginPhone("+250781234567")).toBe(true);
+    expect(isValidLoginPhone("0790078092")).toBe(true);
+    expect(isValidLoginPhone("+250790078092")).toBe(true);
+    expect(isValidLoginPhone("0771234567")).toBe(false);
   });
 
   it("never exposes cost or profit navigation to alimentation", () => {

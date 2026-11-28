@@ -1,19 +1,20 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { hashPin, normalizePhone, verifyPin } from "../src/services/auth.js";
+import { getConfig } from "../src/config.js";
+import { hashPin, normalizePhone, verifyPin, type PublicUser } from "../src/services/auth.js";
 
 const publicUser = { id: 1, phone: "0788123456", role: "admin" as const, active: true };
 
-function authApp() {
+function authApp(user: PublicUser = publicUser) {
   return createApp("http://localhost:3000", {
     sessionSecret: "test-session-secret-that-is-at-least-32-chars",
     production: false,
     login: async (phone: string, pin: string) => {
-      if (normalizePhone(phone) !== publicUser.phone || pin !== "2468") {
+      if (normalizePhone(phone) !== user.phone || pin !== "2468") {
         throw Object.assign(new Error("Invalid phone or PIN"), { code: "UNAUTHENTICATED", status: 401 });
       }
-      return { token: JSON.stringify(publicUser), user: publicUser };
+      return { token: JSON.stringify(user), user };
     }
   });
 }
@@ -22,6 +23,22 @@ describe("auth routes", () => {
   it("normalizes local and international phone forms", () => {
     expect(normalizePhone("0788123456")).toBe("0788123456");
     expect(normalizePhone("+250788123456")).toBe("0788123456");
+    expect(normalizePhone("0790078092")).toBe("0790078092");
+    expect(normalizePhone("+250790078092")).toBe("0790078092");
+  });
+
+  it("accepts a 079 seed admin phone", () => {
+    expect(getConfig({ SEED_ADMIN_PHONE: "0790078092", SEED_ADMIN_PIN: "2468" }).SEED_ADMIN_PHONE).toBe("0790078092");
+  });
+
+  it("logs in with 079 phone forms", async () => {
+    const admin: PublicUser = { id: 2, phone: "0790078092", role: "admin", active: true };
+    const agent = request.agent(authApp(admin));
+    for (const phone of ["0790078092", "+250790078092"]) {
+      const login = await agent.post("/api/v1/auth/login").send({ phone, pin: "2468" });
+      expect(login.status).toBe(200);
+      expect(login.body.user).toEqual(admin);
+    }
   });
 
   it("hashes and verifies PINs without exposing plain text", async () => {

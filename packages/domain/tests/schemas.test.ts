@@ -5,7 +5,10 @@ describe("user management schemas", () => {
   it("accepts local and international Rwandan phone numbers", () => {
     expect(phoneSchema.safeParse("0788123456").success).toBe(true);
     expect(phoneSchema.safeParse("+250788123456").success).toBe(true);
+    expect(phoneSchema.safeParse("0790078092").success).toBe(true);
+    expect(phoneSchema.safeParse("+250790078092").success).toBe(true);
     expect(phoneSchema.safeParse("123").success).toBe(false);
+    expect(phoneSchema.safeParse("0778123456").success).toBe(false);
     expect(phoneSchema.safeParse("07881234567").success).toBe(false);
   });
 

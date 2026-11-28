@@ -4,7 +4,7 @@ import { z } from "zod";
 export const decimalString = z.string().regex(/^-?\d+(\.\d+)?$/);
 export const paymentMethodSchema = z.enum(["cash", "momo", "credit"]);
 
-export const phoneSchema = z.string().regex(/^(078\d{7}|\+25078\d{7})$/, "Enter a phone as 078... or +25078...");
+export const phoneSchema = z.string().regex(/^(0(?:78|79)\d{7}|\+250(?:78|79)\d{7})$/, "Enter a phone as 078.../079... or +25078.../+25079...");
 export const pinSchema = z.string().regex(/^\d{4,6}$/, "Enter a 4 to 6 digit PIN.");
 export const roleSchema = z.enum(["admin", "worker", "alimentation"]);
 

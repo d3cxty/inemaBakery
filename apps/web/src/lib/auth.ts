@@ -3,6 +3,10 @@ export function normalizeLoginPhone(phone: string): string {
   return compact.startsWith("+250") ? `0${compact.slice(4)}` : compact;
 }
 
+export function isValidLoginPhone(phone: string): boolean {
+  return /^0(?:78|79)\d{7}$/.test(normalizeLoginPhone(phone));
+}
+
 export function buildLoginPayload(phone: string, pin: string): { phone: string; pin: string } {
   return { phone: normalizeLoginPhone(phone), pin };
 }

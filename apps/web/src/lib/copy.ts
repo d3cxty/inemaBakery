@@ -3,9 +3,9 @@ export const copy = {
   priceMissing: "price missing",
   login: {
     phoneLabel: "Phone number",
-    phonePlaceholder: "078... or +25078...",
+    phonePlaceholder: "078.../079... or +25078.../+25079...",
     pinLabel: "PIN",
-    invalidPhone: "Enter a phone as 078... or +25078...",
+    invalidPhone: "Enter a phone as 078.../079... or +25078.../+25079...",
     invalidPin: "Enter a 4 to 6 digit PIN.",
     wrongPhoneOrPin: "Wrong phone or PIN. Try again.",
     rateLimited: "Too many login attempts. Try again in a minute.",

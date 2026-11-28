@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "../../components/icons";
 import { apiFetch } from "../../lib/api";
 import { copy } from "../../lib/copy";
-import { buildLoginPayload, loginErrorMessage, normalizeLoginPhone } from "../../lib/auth";
+import { buildLoginPayload, isValidLoginPhone, loginErrorMessage } from "../../lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,8 +16,7 @@ export default function LoginPage() {
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    const normalizedPhone = normalizeLoginPhone(phone);
-    if (!/^078\d{7}$/.test(normalizedPhone)) {
+    if (!isValidLoginPhone(phone)) {
       setError(copy.login.invalidPhone);
       return;
     }

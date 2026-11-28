@@ -7,7 +7,7 @@ import { normalizePhone, type Login } from "../services/auth.js";
 
 const loginSchema = z.object({
   body: z.object({
-    phone: z.string().refine((phone) => /^078\d{7}$/.test(normalizePhone(phone)) && !phone.includes("+" ) || /^\+25078\d{7}$/.test(phone.trim()), "Malformed phone number"),
+    phone: z.string().refine((phone) => /^0(?:78|79)\d{7}$/.test(normalizePhone(phone)) && !phone.includes("+") || /^\+250(?:78|79)\d{7}$/.test(phone.trim()), "Malformed phone number"),
     pin: z.string().regex(/^\d{4,6}$/)
   }),
   params: z.object({}),

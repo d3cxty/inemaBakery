@@ -17,7 +17,7 @@ export function normalizePhone(phone: string): string {
 }
 
 function validPhone(phone: string): boolean {
-  return /^078\d{7}$/.test(phone);
+  return /^0(?:78|79)\d{7}$/.test(phone);
 }
 
 export async function hashPin(pin: string): Promise<string> {
